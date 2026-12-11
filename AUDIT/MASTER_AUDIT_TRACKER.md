@@ -206,3 +206,20 @@ Use a weighted, auditable denominator, not intuition:
 - Native audio architecture has been mapped at a first-pass level; buffer overflow observability, recovery and Windows device-role behavior remain open. The inspected native rings are sub-3-second transport queues; no 30-second retention buffer was found in this inspected path.
 - No source changes or repairs were made.
 - Next checkpoint: as listed above.
+
+
+### 2026-12-12 — Audit run 6: audio recovery and device-route handling
+- Re-read the prior tracker and findings, verified branch `source-audit-NativelyTrial-1` at HEAD `e547fe26dfdb3571be982fcdf1989a217f0b024b`; the comparison against baseline `d0d77a731fccea099deb88ac973c01ac2cfa437b` still shows only the five AUDIT documentation files changed. No Natively application source file was changed by this run.
+- Inspected `electron/main.ts` capture wiring (`wireSystemCapture`, `wireMicCapture`), pipeline setup, audio reconfiguration, system-resume restart, default-output watcher, system-audio recovery and microphone recovery; cross-checked `SystemAudioCapture.ts` and `MicrophoneCapture.ts` error/start/stop behavior.
+- **Positive controls:** both capture paths have an 8-second no-chunk watchdog and a 12-second zero-fill detector in their standard wiring; system-audio recovery uses destroy/recreate rather than stop/start to avoid a deferred native-stop race; default-output polling is limited to the default route; microphone and system-audio recovery are bounded to three attempts.
+- **Finding AUD-002:** microphone recovery manually reattaches only a subset of the standard mic listeners and unconditionally writes raw chunks to the user STT provider. It bypasses mode routing, optional noise suppression and standard watchdog/diagnostic behavior. Recorded in `AUDIT/SECURITY_AND_BUG_FINDINGS.md` with severity Medium, high static confidence, and explicit runtime-validation limits.
+- **Open limitation:** the mic recovery handler's manual listener wiring is not equivalent to `wireMicCapture`; successful capture restart therefore does not prove semantic parity with the original pipeline. No fix applied.
+- Manifest rows for `electron/main.ts`, `electron/audio/SystemAudioCapture.ts`, and `electron/audio/MicrophoneCapture.ts` remain `IN_PROGRESS`; this review does not qualify as a complete per-file audit because all callers, native code, tests, platform behavior and package/build paths have not been fully closed.
+- No tests, build, native compilation, runtime audio test, stress test, or Windows hardware test was run. No application source code was modified. No file marked `AUDITED`.
+
+## Current status (after audit run 6)
+- Overall: NOT COMPLETE; no defensible overall completion percentage established.
+- Manifest: remains 56 IN_PROGRESS, 2,869 NOT_STARTED, 0 AUDITED (2,925 total rows) pending a fresh full manifest reconciliation.
+- Audio capture/recovery: standard capture path, error recovery and default-output route watcher have now been inspected at source level; AUD-002 is a newly verified static code-path defect. Native overflow telemetry, Windows device-role behavior, provider write/flush/stop, and end-to-end recovery tests remain open.
+- No Natively application source changes or repairs were made.
+- Exact next checkpoint: inspect Rust native error propagation and ring-buffer drop semantics under the actual platform implementations; trace provider-specific STT write/reconnect/finalize/stop for Sherpa and custom/cloud providers; verify app lifecycle hooks that invoke `restartCapturesAfterResume`; then continue data-scope, dependency, IPC authorization and packaging gates.
