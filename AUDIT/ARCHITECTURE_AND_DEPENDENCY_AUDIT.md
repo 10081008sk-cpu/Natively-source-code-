@@ -30,3 +30,25 @@ Capture direct/transitive dependency, version range and lockfile resolution, pur
 
 ## Progress
 All sections NOT STARTED. Record source evidence and exact commit SHA for every conclusion.
+
+
+## Evidence-based architecture notes — audit run 1
+- **Source baseline:** `7411883da6c8ae05ae56a07af6549dd632292969`; source files are unchanged from imported baseline `d0d77a731fccea099deb88ac973c01ac2cfa437b`.
+- **Electron entry:** `package.json:7` sets `dist-electron/electron/main.js`. `electron/main.ts` creates AppState, initializes IPC handlers before window creation (around 4488-4490), creates windows after app readiness (4520), and prewarms STT providers asynchronously (4522-4531).
+- **Window layer:** `electron/WindowHelper.ts:208-228` configures launcher with `nodeIntegration:false`, `contextIsolation:true`, preload path and `webSecurity:!isDev`; overlay at 359-384 also disables Node integration and enables context isolation. Neither explicitly sets `sandbox`; confirm effective Electron 45 defaults and preload compatibility. Navigation/window-open restrictions were not located in this file during initial targeted review; search the complete app lifecycle before concluding.
+- **Preload/API:** `electron/preload.ts:430-432` exposes a large API through contextBridge. It maps many renderer functions directly to named `ipcRenderer.invoke` channels. The separate `electron/preload/index.ts` uses a different custom `ipc:invoke`/event protocol and is not the preload path referenced by WindowHelper; whether it is used elsewhere remains to be established.
+- **IPC:** `electron/ipcHandlers.ts:34-37` registers direct `ipcMain.handle` listeners via a thin `safeHandle` wrapper that removes and registers handlers; it does not itself apply a shared sender/frame policy. Some handlers perform their own sender-window checks, but channel-by-channel authorization inventory remains open. `electron/main/SafeIPC.ts` is a separate schema-based message protocol and activation/use has not yet been traced.
+- **Screenshot path:** renderer API `getImagePreview` → IPC `get-image-preview` → AppState → ScreenshotHelper → filesystem read/base64. See SEC-001.
+- **STT:** CredentialsManager setting → AppState.createSTTProvider → provider adapter → transcript/status events. Sherpa adapter delegates to shared SherpaAutoService; Local Whisper is a separate provider and remains active. Sherpa fallback can instantiate WebSpeechSTT.
+- **Sherpa resources:** expected folder `resources/models/sherpa-multilingual-auto` must contain VAD, encoder, decoder, and tokens. Imported Git tree lacks decoder due import size cap; see STT-001.
+- **Dependency baseline:** package version 2.6.0; Electron `^45.2.3`; React/React DOM `^19.2.6`; TypeScript `^5.6.3`; Vite `^5.4.21`; package-lock lockfileVersion 3. Full resolved/transitive inventory and advisory review pending.
+- **Build packaging:** package.json build.files includes dist, dist-electron, native-module, package.json and node_modules; asarUnpack includes sherpa packages and whisper-node; extraResources copies resources/models to assets/models. Windows targets NSIS x64/ia32 and portable x64. Linux/macOS targets also remain configured; Windows-only pruning decision requires full dependency/platform reference analysis.
+- **Import integrity:** import report and Git tree match exactly at 2,922 files under the source root. The archive workflow skips 335 generated/dependency files, one .env possible secret, and one 130,672,026-byte Sherpa decoder model. No source-root file count mismatch.
+- **Submodules:** .gitmodules declares path `premium` and a remote URL; no root premium gitlink is present in the imported tree. Nested `electron/premium` and `src/premium` are tracked. Determine whether this declaration is stale or release ZIP flattening omitted a dependency.
+
+## Audit progress
+- Architecture maps: PARTIAL / IN PROGRESS.
+- Dependency review: IN PROGRESS (manifest/lockfile header only).
+- IPC and window security: IN PROGRESS.
+- STT architecture: IN PROGRESS; model package blocker confirmed.
+- Other required architecture maps: NOT STARTED.
