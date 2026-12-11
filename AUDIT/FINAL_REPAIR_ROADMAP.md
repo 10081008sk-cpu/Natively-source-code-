@@ -40,3 +40,11 @@ NOT READY — audit is incomplete. This document is a placeholder for the consol
 6. **OBS-001 — Confirm licensing policy.** Decide whether this source build is intentionally fully unlocked or must enforce entitlements; then audit all callers and any remote authority before proposing changes.
 
 No repairs have been applied. Each item requires a final audit review and explicit repair authorization.
+
+
+7. **STT-003 — Repair custom STT provider implementation.** Align provider unions, pass the configured endpoint, define a custom RestSTT transport/config and validate the endpoint/auth/response contract. Acceptance: custom STT can initialize and pass a real provider test without TypeError.
+8. **STT-004 — Centralize explicit fallback policy.** Apply the same stop-vs-opt-in-fallback policy across all STT providers; never silently route selected offline/cloud provider to Google or Web Speech. Acceptance: user sees and consents to effective provider before audio transmission; status reflects actual provider.
+9. **SEC-002 — Canonicalize image-analysis paths.** Resolve real paths and enforce canonical roots to prevent symlink escapes; respect provider data-scope policy.
+10. **NET-001 / IPC-001 / WIN-001 — Complete threat-model review.** Do not apply blanket restrictions that break intentional local custom endpoints; define safe local-provider exceptions and validate the IPC/navigation trust boundary before proposing a minimal fix.
+
+These are audit recommendations only; no source changes have been made.
