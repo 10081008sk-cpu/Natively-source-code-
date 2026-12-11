@@ -56,7 +56,7 @@ These are audit recommendations only; no source changes have been made.
 14. **TEST-001 — Add runtime coverage to the repair validation plan.** Build/typecheck, Windows installer resource checks, IPC sender tests, symlink tests, custom STT bridge tests and provider fallback tests are required before repair acceptance.
 
 
-15. **IPC-001 — Build a complete channel-level authorization matrix before changing IPC.** For all 267 handlers plus direct main-process and event-based IPC, document privilege, allowed sender windows/frames, input validation, sensitive data access, side effects, and tests. Add common authorization only where compatible with the intended multi-window model; do not treat every handler as equally privileged.
+15. **IPC-001 — Build a complete channel-level authorization matrix before changing IPC.** For all 269 safeHandle registrations plus direct main-process and event-based IPC, document privilege, allowed sender windows/frames, input validation, sensitive data access, side effects, and tests. Add common authorization only where compatible with the intended multi-window model; do not treat every handler as equally privileged.
 
 
 16. **IPC-002 — Bind cropper selection events to the cropper window.** Verify the sender/frame for `cropper-confirmed` and `cropper-cancelled` against the active cropper BrowserWindow; reject events from launcher, overlay, settings, and model-selector windows. Add cross-window IPC tests. This is a low-severity selection-integrity/availability issue, not an arbitrary file-read finding. Audit only; no repair is authorized.
