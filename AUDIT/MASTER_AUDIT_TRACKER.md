@@ -131,3 +131,13 @@ Use a weighted, auditable denominator, not intuition:
 - Confirmed source/requirement findings now include STT-005 in addition to the previously recorded items; NET-001 remains threat-model review; test execution and runtime reproduction remain unperformed.
 - Category gates remain open. No repair work was performed.
 - Next checkpoint: as listed above.
+
+
+### 2026-12-11 — Audit run 2 continuation: IPC inventory correction
+- Re-read all five audit docs and verified current branch HEAD at run start: `411840ec163449fd8d59952aec57a67a7d9cd927`, matching the previous run 2 checkpoint.
+- Expanded IPC registration inspection. Corrected the earlier rough count: `ipcHandlers.ts` contains 267 direct `safeHandle` registrations, not 269.
+- Confirmed `safeHandle` is a registration wrapper only; it does not enforce a common sender/frame policy. Two explicit sender-to-window checks were identified for resize IPC handlers. Other event-bearing handlers need individual capability classification.
+- Identified additional main-process IPC registrations and the SafeIPC/alternate-preload paths; SafeIPC activation was not found in main.ts. Active windows use WindowHelper family, not WindowManager.
+- Verified positive allowlist control for `open-external`; selected test asserts the allowlist.
+- No source files were modified. Only audit documents are updated.
+- Next exact checkpoint: complete the 267-channel privilege matrix, starting with file read/write/delete, app lifecycle/window control, credential/license/trial, audio/device, custom provider/network, RAG/profile/reference-file and code-execution channels; inspect sender/frame and input validation for each.
