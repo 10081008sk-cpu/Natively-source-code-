@@ -161,7 +161,7 @@ Use a weighted, auditable denominator, not intuition:
 
 ## Current status (after audit run 3)
 - Overall: NOT COMPLETE; no defensible overall completion percentage established.
-- Manifest: 41 files remain IN_PROGRESS or NOT_STARTED according to individual evidence; 0 files marked AUDITED. The 41 figure remains a partial-evidence count, not an overall coverage ratio.
+- Manifest: 43 files are IN_PROGRESS, 2,882 are NOT_STARTED, and 0 are AUDITED. The IN_PROGRESS count is a partial-evidence count, not an overall coverage ratio.
 - IPC: 269 safeHandle registrations are now the working count; channel-level authorization matrix remains open. Two explicit sender-window membership checks exist in ipcHandlers.ts; separate cropper event listeners lack sender binding.
 - Confirmed new finding: IPC-002 (cropper selection events not sender-scoped), limited to interference with an active crop selection. CodeExecutor trust/reachability, profile path enforcement, RAG scoping, and native audio bounds remain open.
 - No source changes or repairs were made.
