@@ -251,3 +251,18 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - **Impact:** A transient microphone device failure can change transcription behavior for the remainder of the meeting even though the recovery log reports success. The precise user-visible effect depends on active mode and noise-cancellation setting.
 - **Recommended direction:** Reuse the shared `wireMicCapture` method when wiring a recovered capture, rather than maintaining a second hand-written subset of listeners. Before any repair, add regression tests covering normal and post-recovery behavior in Mock Interview Mode, Only Interviewer Mode, noise cancellation on/off, and watchdog reporting. No source change was made.
 - **Validation limits:** Static source comparison only; no runtime reproduction, unit test, build, or Windows hardware test was performed.
+
+
+### REQ-003 — Sherpa initialization failure unconditionally switches to Web Speech
+- **Status:** VERIFIED_REQUIREMENT_MISMATCH; **severity:** Medium; **confidence:** High for the inspected factory path.
+- **Evidence:** `electron/main.ts:1211-1223` constructs `SherpaSTT`; if its constructor throws because the native addon/model is unavailable, the catch block unconditionally constructs `WebSpeechSTT` and sets `effectiveSttProvider = 'web-speech'`. The branch logs a console warning but contains no explicit user-facing fallback-policy choice or immediate fallback notification. The inspected `CredentialsManager.ts:35-36,119-128,274-278` persists the selected provider/language, while this factory path does not consult a Sherpa-failure policy.
+- **Impact:** Selecting offline Sherpa can switch transcription to browser Web Speech when initialization fails, changing the processing path and potentially sending audio to a different service/runtime than expected. This conflicts with the requirement that fallback behavior be explicitly chosen and clearly disclosed.
+- **Recommended direction:** Persist an explicit policy: stop and surface an error, or switch to Web Speech with an immediate visible notification and effective-provider state update. No source change was made.
+- **Validation limits:** Static source trace only; no runtime test of missing native module/model.
+
+### REST-001 — REST STT flush discards a final buffer below the minimum upload size
+- **Status:** VERIFIED_CODE_PATH_DEFECT; **severity:** Low; **confidence:** High for the buffer-threshold path.
+- **Evidence:** `RestSTT.ts:119-120` sets `MIN_BUFFER_BYTES = 4000`. `stop()` marks the provider inactive and calls `flushAndUpload()` (`223-236`); `finalize()` also calls it (`259-263`). But `flushAndUpload()` returns immediately when `totalBufferedBytes < MIN_BUFFER_BYTES` (`268-270`), before copying or clearing the chunks. A later `start()` resets the buffer (`209-211`), discarding the residual data.
+- **Impact:** A short final phrase may be omitted when the REST provider's remaining PCM buffer is below 4,000 bytes at meeting stop. The duration represented depends on sample rate and channel count.
+- **Recommended direction:** On terminal finalize/stop, upload any non-empty valid PCM buffer (or merge it with the preceding buffer); retain the threshold only for ordinary streaming flushes. Add tests for below-threshold final buffers and stop-during-upload queueing. No source change was made.
+- **Validation limits:** Static source trace only; no provider API call or test was run.
