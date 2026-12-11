@@ -185,3 +185,14 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 ### TEST-001 — tests inspected; no execution evidence
 - Inspected `ImagePathValidation.test.mjs`, `validateImagePath.test.mjs`, `ProviderGatewayPolicy.test.mjs`, `LocalWhisperStopFlush.test.mjs`, `CredentialStorage.test.mjs`, `TrialIpcRedaction.test.mjs`, and `ExternalUrlIpc.test.mjs`.
 - These files contain useful source assertions, but they do not prove the full runtime behavior. No test runner, build, typecheck or installer test was executed in this remote source review.
+
+
+### IPC-001 update — preliminary handler authorization inventory
+- Source baseline: `411840ec163449fd8d59952aec57a67a7d9cd927`.
+- Corrected count: `electron/ipcHandlers.ts` contains **267** `safeHandle` registrations (the earlier note of 269 was an overcount and is superseded).
+- `safeHandle` at `ipcHandlers.ts:33-37` only removes and registers the handler with `ipcMain.handle`; it does not validate sender WebContents, frame URL, origin or window role.
+- Of 16 handlers whose callbacks accept an event parameter, only two explicit sender-to-window membership checks were identified: `update-content-dimensions` at `154-181` and `update-content-dimensions-centered` at `183-195`. The other event-parameter handlers inspected use sender primarily for streaming/progress replies, not authorization. Full 267-channel classification remains incomplete; do not infer every channel is exploitable.
+- Additional IPC registrations are outside this wrapper: platform-conditional `stealth-tap:*` handlers in `electron/main.ts:423-450`, `get-ollama-models` in `main.ts:3531-3553`, and `forward-log-to-file` event listener in `ipcHandlers.ts:860-867`.
+- `SafeIPC` registers `ipc:message`, `ipc:response`, and `ipc:port` listeners at `electron/main/SafeIPC.ts:92-107`, but no `new SafeIPC`/constructor use was found in main.ts. Active use is unverified; the alternate `electron/preload/index.ts` was not identified as the preload configured by active WindowHelper.
+- Positive control: `open-external` at `ipcHandlers.ts:2773-2792` restricts destinations to a specific Gmail URL or the Apple system-preferences protocol; `ExternalUrlIpc.test.mjs:14-37` tests this handler's allowlist/logging behavior.
+- Risk conclusion remains OPEN: authorization should be classified by each channel's capability, caller, sender window, payload and consequences. The wrapper's lack of a common guard is a design concern, not by itself proof that all handlers are vulnerable.
