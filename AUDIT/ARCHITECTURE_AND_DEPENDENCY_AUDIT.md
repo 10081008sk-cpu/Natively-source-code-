@@ -76,3 +76,11 @@ All sections NOT STARTED. Record source evidence and exact commit SHA for every 
 - **Legacy Whisper UI:** `SettingsOverlay.tsx:7,1603` imports/renders `WhisperSettings`; `WhisperSettings.tsx:77-136,140-260` stores model/path/endpoint config in localStorage and calls optional `whisperDownloadModel`/custom endpoint test methods. Preload exposure and runtime use remain to be traced.
 - **WindowManager distinction:** `electron/WindowManager.ts:66-85` sets sandbox true, but `electron/main.ts` imports/instantiates WindowHelper, SettingsWindowHelper, ModelSelectorWindowHelper and CropperWindowHelper; it does not import WindowManager. WindowManager should not be used as evidence that active app windows are sandboxed.
 - **Tests:** inspected selected image-path, provider-data-scope, Local Whisper stop/flush, credential encryption, trial redaction and external URL IPC tests. These were read only; tests were not run. No selected test exercises symlink escapes or the custom STT preload bridge defect.
+
+
+## IPC audit run 2 continuation — preliminary registration inventory
+- `electron/ipcHandlers.ts:33-37` defines a `safeHandle` wrapper that only calls `ipcMain.removeHandler` and `ipcMain.handle`; it has no common sender/frame authorization.
+- Parsed 267 `safeHandle` registrations. Sixteen callback declarations accept an event parameter; only two explicit sender-window membership checks were found in the targeted inventory (`update-content-dimensions`, `update-content-dimensions-centered`, lines 154-195). Other event parameters are used for streaming/progress or are not obviously security validation. Per-channel matrix is not closed.
+- Separate registrations: platform-conditional `stealth-tap:*` handlers in main.ts 423-450; `get-ollama-models` at 3531-3553; `forward-log-to-file` ipcMain.on at ipcHandlers.ts 860-867.
+- SafeIPC's `ipc:message`, `ipc:response`, `ipc:port` channels exist at SafeIPC.ts 92-107; no construction/activation was found in main.ts. The alternate preload/index.ts is not the preload path used by WindowHelper.
+- Positive control: `open-external` is allowlisted to specific Gmail and Apple settings URLs; a dedicated source-level test exists.
