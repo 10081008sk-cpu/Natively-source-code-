@@ -60,3 +60,6 @@ These are audit recommendations only; no source changes have been made.
 
 
 16. **IPC-002 — Bind cropper selection events to the cropper window.** Verify the sender/frame for `cropper-confirmed` and `cropper-cancelled` against the active cropper BrowserWindow; reject events from launcher, overlay, settings, and model-selector windows. Add cross-window IPC tests. This is a low-severity selection-integrity/availability issue, not an arbitrary file-read finding. Audit only; no repair is authorized.
+
+
+17. **INT-001 — Restore or formally scope the premium profile dependency.** Confirm whether the root `premium` submodule is required for this distribution. If required, pin and include the missing `premium/electron/knowledge/KnowledgeOrchestrator` and `KnowledgeDatabaseManager` modules in build packaging; if intentionally excluded, make the Profile Intelligence UI/API scope explicit. Acceptance: clean build/runtime either initializes the profile engine and passes ingestion tests, or presents the feature as intentionally unavailable. Audit only; no repair is authorized.
