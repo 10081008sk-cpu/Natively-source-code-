@@ -110,3 +110,24 @@ Use a weighted, auditable denominator, not intuition:
 - Confirmed source findings: SEC-001, STT-001, STT-002, REQ-001, REQ-002, STT-003, STT-004; SEC-002 is a verified path-validation gap with exploitability conditions documented. NET-001, IPC-001 and WIN-001 remain open reviews.
 - Category gates remain IN PROGRESS / NOT STARTED; runtime builds/tests not run.
 - Next checkpoint: as listed above.
+
+
+### 2026-12-11 — Audit run 2: renderer paths, test evidence, symlink helper and custom STT bridge
+- Re-read all five audit documents at run start. Verified branch HEAD exactly matched prior checkpoint: `92fe937a1f8c0f4bba4b52467f5674cc5c3cff09`; compare API confirms 15 commits ahead of original baseline and all changed paths are exactly the five `AUDIT/` files. No source/config/test/workflow changes occurred.
+- Resumed the recorded checkpoint: renderer entry points, custom provider endpoint parsing/redirects, Local Whisper UI/worker lifecycle, custom STT UI/tests, active BrowserWindow path and filesystem validation.
+- Inspected `src/App.tsx`, `src/components/SettingsOverlay.tsx`, `src/types/electron.d.ts`, Local Whisper/Whisper UI components, screenshot queue components, `electron/utils/curlUtils.ts`, `electron/WindowManager.ts`, and selected tests. Manifest rows updated to IN_PROGRESS only; no files closed as AUDITED.
+- Confirmed STT-005: Audio settings call `setCustomSttConfig`, but preload does not expose it; test UI passes a fourth extraParams argument but preload forwards only three args. Main IPC accepts extraParams and a separate config handler exists. Type unions omit custom-stt in preload and CredentialsManager.
+- Refined SEC-002: the path validation helper does call realpath, but its fallback re-accepts an original lexically in-root path even if realpath resolves outside. The analyze-image-file handler does not call the helper; get-image-preview handler does not validate its renderer path. Existing tests do not test symlink escapes.
+- Refined NET-001: validateUrlForSsrf exists in curlUtils but no call site was found in inspected code; custom LLM fetch uses user-saved cURL URL and default redirect behavior. Local/self-hosted endpoints are explicitly supported; classify as threat-model review, not confirmed remote SSRF.
+- Confirmed Local Whisper remains exposed in Audio provider options and its model management panel; legacy WhisperSettings is also rendered in Audio. Standalone Local Whisper implementation, workers, model manager and tests remain.
+- Reviewed selected tests: ImagePathValidation, validateImagePath, ProviderGatewayPolicy, LocalWhisperStopFlush, CredentialStorage, TrialIpcRedaction and ExternalUrlIpc. Tests were not executed. Static tests do not provide runtime exploit assurance.
+- Reviewed WindowManager: it sets sandbox true but is not imported/instantiated by main.ts; active app windows use WindowHelper and helper family. Do not treat the alternate WindowManager defaults as active protection.
+- No source files were modified.
+- Exact next checkpoint: complete the per-channel IPC authorization matrix (269 handlers), trace all image/screenshot IPC entry points and sender checks; inspect all active window helpers for navigation/permissions and external URL policy; finish custom STT factory/RestSTT and UI test trace; complete Local Whisper dependency/model/package inventory; inspect trial/premium entitlement enforcement and license server trust; then proceed to audio capture and RAG/persistence architecture.
+
+## Current status (after audit run 2)
+- Overall: NOT COMPLETE; no overall percentage established.
+- Manifest: 40 files have IN_PROGRESS evidence notes; 0 files marked AUDITED. This is a count of files with partial inspection evidence, not completion.
+- Confirmed source/requirement findings now include STT-005 in addition to the previously recorded items; NET-001 remains threat-model review; test execution and runtime reproduction remain unperformed.
+- Category gates remain open. No repair work was performed.
+- Next checkpoint: as listed above.
