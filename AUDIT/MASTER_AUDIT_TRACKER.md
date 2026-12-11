@@ -223,3 +223,19 @@ Use a weighted, auditable denominator, not intuition:
 - Audio capture/recovery: standard capture path, error recovery and default-output route watcher have now been inspected at source level; AUD-002 is a newly verified static code-path defect. Native overflow telemetry, Windows device-role behavior, provider write/flush/stop, and end-to-end recovery tests remain open.
 - No Natively application source changes or repairs were made.
 - Exact next checkpoint: inspect Rust native error propagation and ring-buffer drop semantics under the actual platform implementations; trace provider-specific STT write/reconnect/finalize/stop for Sherpa and custom/cloud providers; verify app lifecycle hooks that invoke `restartCapturesAfterResume`; then continue data-scope, dependency, IPC authorization and packaging gates.
+
+
+### 2026-12-12 — Audit run 7: STT provider lifecycle and fallback behavior
+- Verified the prior checkpoint and inspected `SherpaSTT.ts`, `SherpaAutoService.ts`, `RestSTT.ts`, `GoogleSTT.ts`, `DeepgramStreamingSTT.ts`, `CredentialsManager.ts`, STT provider type declarations, and the `main.ts` provider factory, capture wiring, error/status listeners and meeting-stop drain.
+- **Finding REQ-003:** Sherpa construction failure unconditionally creates `WebSpeechSTT`; the factory logs a warning but does not consult an explicit persisted fallback-policy choice. Recorded as a requirement/privacy behavior mismatch, severity Medium. Runtime behavior not tested.
+- **Finding REST-001:** REST provider `flushAndUpload()` returns without uploading when the residual buffer is below 4,000 bytes. Finalize/stop call this same method; a subsequent start clears the buffer. Recorded as conditional short-final-utterance loss, severity Low. Runtime behavior not tested.
+- **Provider observations:** Sherpa uses one shared offline recognizer with per-channel VAD; its language setter is intentionally a no-op because recognizer config pins language to auto-detect. Google streaming has bounded reconnect buffering and a proactive restart timer; Deepgram uses bounded reconnect attempts and discards buffered audio on reconnect; REST uploads are VAD/timer driven and queue a flush while another upload is in flight.
+- Updated manifest status to `IN_PROGRESS` for Google and Deepgram provider files only; previously-in-progress RestSTT, SherpaSTT, SherpaAutoService, CredentialsManager and main.ts remain partial. No file marked `AUDITED`.
+- No build, typecheck, test suite, provider integration test, native compilation, or Windows hardware test was run. No application source was modified.
+
+## Current status (after audit run 7)
+- Overall: NOT COMPLETE; no defensible overall percentage established.
+- Manifest: 58 IN_PROGRESS, 2,867 NOT_STARTED, 0 AUDITED (2,925 total rows). IN_PROGRESS indicates partial review only.
+- New findings recorded: REQ-003 (hardcoded Sherpa-to-Web-Speech fallback) and REST-001 (below-threshold final REST audio buffer not uploaded), in addition to AUD-002 from run 6.
+- Remaining STT work includes full provider-by-provider review (Soniox, OpenAI, Natively Pro, Speechmatics, ElevenLabs), custom endpoint validation and data-flow, retry/backpressure behavior, native error/overflow instrumentation, and integration tests. Wider IPC, RAG, dependency, security, and packaging audit remains open.
+- Next checkpoint: inspect Soniox/OpenAI/Natively Pro/Speechmatics provider write, reconnect, buffer, finalize and stop behavior; then trace active app lifecycle and settings for fallback, privacy and language policy. No repairs authorized or applied.
