@@ -63,3 +63,6 @@ These are audit recommendations only; no source changes have been made.
 
 
 17. **INT-001 — Restore or formally scope the premium profile dependency.** Confirm whether the root `premium` submodule is required for this distribution. If required, pin and include the missing `premium/electron/knowledge/KnowledgeOrchestrator` and `KnowledgeDatabaseManager` modules in build packaging; if intentionally excluded, make the Profile Intelligence UI/API scope explicit. Acceptance: clean build/runtime either initializes the profile engine and passes ingestion tests, or presents the feature as intentionally unavailable. Audit only; no repair is authorized.
+
+
+18. **AUD-001 — Validate native audio ring-buffer overflow under load.** Add a Windows 10 low-spec stress/continuity test that measures producer drops and STT delivery under sustained CPU pressure; only then decide whether bounded overflow telemetry, capacity changes or backpressure are needed. Do not enlarge buffers blindly or confuse the short capture transport queues with the separate 30-second in-memory history requirement. Audit only; no repair is authorized.
