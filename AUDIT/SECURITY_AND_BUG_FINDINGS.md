@@ -212,3 +212,20 @@ No findings have yet been re-verified under the current tracker protocol. Promot
   - `src/App.tsx:43-52` conditionally renders the Cropper component for the cropper route, but the preload methods are not scoped to that route/window.
 - **Impact:** A compromised or otherwise misbehaving renderer that has the shared preload API can submit an in-bounds rectangle or cancel an in-progress crop selection. The impact is limited to the cropper selection flow; this finding does not establish arbitrary file access or code execution.
 - **Recommended direction:** Bind both events to the current cropper window's `webContents` (and expected frame/origin) before accepting a selection or cancellation. Add tests proving other renderer windows cannot complete/cancel a crop.
+
+
+### INT-001 — Premium KnowledgeOrchestrator modules are absent from the tracked checkout
+- **Status:** VERIFIED_MISSING_RUNTIME_DEPENDENCY; **severity:** Medium for feature availability; **confidence:** High that the expected files are absent from this branch's tracked tree. Whether this is an intentional premium distribution boundary is unresolved.
+- **Evidence:**
+  - `.gitmodules:1-3` declares a submodule at root path `premium` with URL `https://github.com/Natively-AI-assistant/natively-premium.git`.
+  - The recursive tree for the current branch contains no root `premium/electron/knowledge/KnowledgeOrchestrator` or `KnowledgeDatabaseManager`; only `electron/premium/featureGate.ts` and `src/premium/index.tsx` are present.
+  - `electron/main.ts:238-245` dynamically requires `../premium/electron/knowledge/KnowledgeOrchestrator` and `KnowledgeDatabaseManager`, then catches failure and logs that profile intelligence is disabled. `main.ts:805-817` only creates the orchestrator if both imported classes are available.
+  - `package.json:39-60` lists `dist`, `dist-electron`, `native-module`, `package.json`, and `node_modules` as build files; it does not include a root `premium` directory.
+  - Exposed profile handlers return “Knowledge engine not initialized” when the orchestrator is null (`electron/ipcHandlers.ts:3650-3655,3758-3763`).
+- **Impact:** Profile Intelligence operations (resume/JD ingestion, profile mode, company research and negotiation) are unavailable in the tracked checkout unless the missing module is supplied externally by a build/release step not evidenced here.
+- **Recommended direction:** Confirm whether the premium submodule is intentionally excluded. If required, restore a pinned submodule revision and include it in the build/package; if intentionally excluded, disable or clearly scope the profile UI/API. Do not modify source during audit.
+- **Validation:** Source/tree evidence only; no build or runtime test was run.
+
+### RAG cross-window cancellation — open IPC-001 design review
+- `electron/ipcHandlers.ts:3587-3600` cancels entries in a process-global `activeRAGQueries` map using only `meetingId` or a global key; it does not associate a query with its initiating `webContents`. The API is exposed through `preload.ts:1242`.
+- This can allow one renderer window to cancel another window's RAG stream for the same meeting. Because the app is local/single-user and global search is intentionally available, this is recorded as a cross-window state-isolation concern, not a cross-user data exposure or confirmed security vulnerability.
