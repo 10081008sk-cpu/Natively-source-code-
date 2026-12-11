@@ -229,3 +229,14 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 ### RAG cross-window cancellation — open IPC-001 design review
 - `electron/ipcHandlers.ts:3587-3600` cancels entries in a process-global `activeRAGQueries` map using only `meetingId` or a global key; it does not associate a query with its initiating `webContents`. The API is exposed through `preload.ts:1242`.
 - This can allow one renderer window to cancel another window's RAG stream for the same meeting. Because the app is local/single-user and global search is intentionally available, this is recorded as a cross-window state-isolation concern, not a cross-user data exposure or confirmed security vulnerability.
+
+
+### AUD-001 — Native audio ring-buffer overflow is not surfaced (open reliability review)
+- **Status:** OPEN_RELIABILITY_REVIEW; **severity:** Low/Medium pending load evidence; **confidence:** High that producer return values are not surfaced in the inspected paths, but no overflow event has been reproduced.
+- **Evidence:**
+  - `native-module/src/audio_config.rs:36-48` sets 32,768-sample ring buffers and 3-frame batching with a 100ms flush timeout.
+  - `native-module/src/microphone.rs:233-234,354-376` uses the ring buffer; CPAL callback ignores `try_push` results.
+  - `native-module/src/speaker/windows.rs:111-112,271-273` uses the 32,768-sample ring and ignores the result of `push_slice`.
+  - `native-module/src/speaker/core_audio.rs:112-113,200-213` and `native-module/src/speaker/sck.rs:211-212` use 131,072-sample rings and do not surface push/overflow outcomes.
+- **Impact:** If the DSP consumer falls behind and a ring fills, incoming audio may be dropped without an explicit counter or UI/log signal. The ring capacities and 5ms consumer polling provide headroom; actual loss is unproven.
+- **Recommended validation:** stress the capture consumer under CPU load, measure overflow/drop counts and end-to-end STT continuity on Windows 10 low-spec hardware; decide whether to add bounded overflow telemetry or adjust capacity/policy. No fix is authorized or applied.
