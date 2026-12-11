@@ -62,3 +62,30 @@ Use a weighted, auditable denominator, not intuition:
 - Verified file-level audit coverage: 0% established in this new ledger (this means no file has yet been re-verified under this evidence protocol; it does not erase historical findings).
 - Category gates: NOT STARTED.
 - Next action: reconcile import inventory and inspect project manifests plus Electron security boundaries.
+
+
+## Checkpoint log
+### 2026-12-11 — Audit run 1: baseline reconciliation and initial source/security trace
+- Re-read all five audit records and verified branch HEAD at run start: `7411883da6c8ae05ae56a07af6549dd632292969`.
+- Compared baseline `d0d77a731fccea099deb88ac973c01ac2cfa437b` to starting HEAD `7411883da6c8ae05ae56a07af6549dd632292969`: exactly five commits ahead; compare API lists exactly the five added files under `AUDIT/`; no application source/configuration/workflow changes in this range.
+- Reconciled import report: 2,922 extracted rows and 337 skipped rows. Git tree has 2,922 blobs under `natively-source/Natively Source Code/`; counts match exactly. Whole branch tree at start of run had 2,930 blobs: 2,922 source-root blobs plus 8 repository-level files (workflow, import report, README, and five audit records).
+- Skipped items: 335 generated/dependency-folder artifacts; one `.env` (358 bytes) excluded as POSSIBLE SECRET (not opened or copied); one required-looking model file `resources/models/sherpa-multilingual-auto/base-decoder.int8.onnx` (130,672,026 bytes) skipped by the 95 MiB limit. It is absent from the current Git tree.
+- `.gitmodules` declares a `premium` submodule URL, but no matching root `premium` gitlink/directory is present in the tree; nested `electron/premium` and `src/premium` code exists. Reconciliation remains open.
+- Inspected, but did not close, project/package manifest, lockfile header, Electron main/preload, IPC handlers, SafeIPC, WindowHelper, ScreenshotHelper, SherpaSTT, SherpaAutoService, WebSpeechSTT, CredentialsManager, import workflow and import report. Manifest statuses are IN_PROGRESS, not AUDITED.
+- Confirmed evidence:
+  1. `electron/ipcHandlers.ts:242-248` forwards renderer-supplied image path to AppState without path validation; `electron/main.ts:3860-3862` delegates to ScreenshotHelper; `electron/ScreenshotHelper.ts:766-787` reads the path and returns file bytes as base64. This is an arbitrary local-file read capability exposed through preload `electron/preload.ts:588`; rate severity Medium pending renderer trust/XSS analysis.
+  2. Sherpa model validation requires VAD, encoder, decoder, and tokens (`src/main/services/SherpaAutoService.ts:149-157`). The decoder is missing from Git tree because import skipped it. `SherpaSTT.ts:32-41` throws when initialization fails; `electron/main.ts:1211-1223` catches and selects WebSpeechSTT.
+  3. Sherpa fallback only emits a console warning (`electron/main.ts:1218-1223`); connected status reports `sttProvider`, not `effectiveSttProvider` (`electron/main.ts:1382-1391`). This conflicts with the requested visible fallback notice and accurate provider reporting.
+  4. Local Whisper remains in runtime selection (`electron/main.ts:1224-1243`), startup preload (`388-405`), preload API (`electron/preload.ts:88-97,724-731`), CredentialsManager (`35-36,119-128,274-278`), package dependency and unpack rule (`package.json:62-63,246,255`).
+  5. STT language is obtained and applied at `electron/main.ts:1108-1109,1251`, but `SherpaSTT.ts:89-91` ignores it and Sherpa recognizer config uses `language: ''` (`SherpaAutoService.ts:174-187`).
+  6. License IPC currently returns premium/unlocked for every check (`electron/ipcHandlers.ts:97-114`); intent/entitlement policy must be confirmed before treating as a defect.
+- No application source files were modified.
+- Current source baseline remains `7411883da6c8ae05ae56a07af6549dd632292969`; documentation commits after this checkpoint will advance branch HEAD but not source files.
+- Next exact checkpoint: inspect `analyzeImageFiles` implementation and renderer call sites for image preview; trace all IPC handlers and sender/frame authorization; verify Sherpa model sourcing/build inclusion and WebSpeech fallback UI; inspect full STT provider language/fallback state flow; then continue custom endpoint SSRF and licensing trust-boundary review.
+
+## Current status (after run 1)
+- Overall: NOT COMPLETE.
+- Verified file-level audit coverage: 0 files closed as AUDITED in this ledger. Fifteen files have IN_PROGRESS evidence notes; do not interpret this as 15/2,922 completed.
+- Import reconciliation: source-root extracted count matches Git tree count (2,922); skipped-file review identifies a required Sherpa decoder absent from the imported tree.
+- Category gates: NOT COMPLETE; initial evidence review only.
+- Next checkpoint: as listed above.
