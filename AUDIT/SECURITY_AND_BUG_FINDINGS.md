@@ -92,3 +92,57 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - LEAD-004 custom provider SSRF: not yet traced.
 - IPC sender/frame authorization and other privileged handler exposure: only partial review; no final conclusion yet.
 - BrowserWindow navigation/window-open restrictions and explicit sandbox configuration: pending.
+
+
+### STT-003 — Custom STT provider path is internally inconsistent and fails at construction
+- Status: VERIFIED_SOURCE_DEFECT; severity: Medium; confidence: High.
+- Source baseline: `d0d77a731fccea099deb88ac973c01ac2cfa437b` (unchanged application source).
+- Evidence:
+  - `electron/ipcHandlers.ts:1699-1705` accepts `custom-stt` in the set-stt-provider IPC signature and persists it via CredentialsManager.
+  - `electron/main.ts:1182-1205` contains a custom-stt branch and reads the configured endpoint into `endpoint`, but constructs `new RestSTT(sttProvider, apiKey || '', modelOverride, region)` without passing `endpoint`.
+  - `electron/audio/RestSTT.ts:19-33` defines RestSttProvider and PROVIDER_CONFIGS without a `custom-stt` entry.
+  - `electron/audio/RestSTT.ts:147-156` invokes `PROVIDER_CONFIGS[provider](...)` directly. For `custom-stt`, that lookup is undefined and construction throws.
+  - CredentialsManager's declared provider union/getter/setter at `electron/services/CredentialsManager.ts:36,119,274-277` also omit `custom-stt`, while IPC accepts it. Runtime validation of this union is not present in the inspected setter.
+- Impact: the exposed custom STT selection/configuration path cannot successfully construct RestSTT for the custom provider value; configuration endpoint is read but unused.
+- Recommended direction: implement a distinct validated custom endpoint config in RestSTT (with URL policy, auth-header handling and response extraction), or remove the dead option if unsupported. Align runtime validation and TypeScript unions.
+- Runtime verification/typecheck: not run.
+
+### SEC-002 — analyze-image-file lexical containment check does not resolve symlinks
+- Status: VERIFIED_PATH_VALIDATION_GAP; severity: Medium; confidence: High for the missing canonicalization.
+- Evidence:
+  - `electron/ipcHandlers.ts:389-399` uses `path.resolve(filePath)` and a string-prefix check against userData, then passes the result to LLMHelper.
+  - `electron/LLMHelper.ts:967-994` reads the path using `fs.promises.readFile` (and Sharp) without resolving a real path.
+  - `electron/preload.ts:590` exposes this handler to renderer code.
+- Impact: a symlink located beneath userData can resolve to a target outside userData; the lexical prefix test does not detect the target. The downstream file read follows the symlink. Cloud disclosure remains subject to the configured provider-data scope policy and selected provider.
+- Reproduction status: source-level path flow confirmed; no filesystem exploit test performed.
+- Recommended direction: resolve realpath, enforce canonical allowlisted root after resolution, guard symlink/TOCTOU, and validate sender/frame and image file type/size.
+
+### STT-004 — Provider fallback policy is implicit and effective-provider status is stale
+- Status: VERIFIED_REQUIREMENT_MISMATCH; severity: High for privacy/consent expectations; confidence: High.
+- Evidence:
+  - `electron/main.ts:1121-1180`: missing Natively, Deepgram, Soniox, ElevenLabs or OpenAI credentials can select GoogleSTT if Google credentials exist.
+  - `electron/main.ts:1182-1209`: missing credentials for Groq/Azure/IBM can select WebSpeechSTT.
+  - `electron/main.ts:1211-1223`: Sherpa initialization failure selects WebSpeechSTT.
+  - `electron/main.ts:1382-1391`: connected status reports original `sttProvider`, not `effectiveSttProvider`.
+  - `electron/audio/WebSpeechSTT.ts:79-128`: Web Speech runs in a hidden BrowserWindow and uses browser SpeechRecognition.
+- Impact: configured STT selection can change automatically without a visible, pre-switch user notice; connected status may still identify the originally selected provider. Exact remote processing characteristics of browser SpeechRecognition are not proven by source inspection.
+- Requirement conflict: user's stated policy requires explicit configurable behavior and a clear notice before Web Speech fallback; no silent provider switch.
+- Recommended direction: centralize fallback policy; default to stop-and-error or require explicit opt-in to each fallback; broadcast effective provider and notice before any audio is sent to a different provider.
+
+### NET-001 — User-defined provider endpoints have no inspected host/scheme allowlist
+- Status: OPEN_THREAT_MODEL_REVIEW; severity: TBD; confidence: High that validation is absent in inspected call path, not that it is exploitable by an external attacker.
+- Evidence: `electron/ipcHandlers.ts:1459-1484` validates custom-provider shape and requires `{{TEXT}}`, but does not validate the parsed destination; `electron/LLMHelper.ts:2076-2151` parses the saved cURL template and calls `fetch(url)`; `electron/ipcHandlers.ts:1792-1805` stores arbitrary OpenAI-compatible STT base URL; `OpenAIStreamingSTT.ts:28-36,131-142` derives REST endpoint by string concatenation.
+- Impact: endpoints may target localhost/private networks or non-default schemes supported by the runtime. However, user-configured local/self-hosted endpoints are an intended feature, so this is not yet classified as a vulnerability.
+- Next: establish whether custom profiles can be imported/synced/controlled by untrusted parties; inspect redirect handling, URL parsing, DNS rebinding and allowed local-provider cases.
+
+### IPC-001 — Broad IPC handler surface lacks a common sender/frame authorization wrapper
+- Status: OPEN_CHANNEL_BY_CHANNEL_REVIEW; severity: TBD.
+- Evidence: `electron/ipcHandlers.ts:33-37` safeHandle directly registers ipcMain.handle; 269 safeHandle call sites were counted in the current file. Explicit sender WebContents checks are present in a small subset (e.g. lines 154-195); many handlers use ignored event parameters.
+- Impact: authorization relies on individual handler implementation and window trust. A complete per-channel privilege inventory is required before deciding whether any exploitable channel is exposed.
+- Next: classify every channel by privilege, renderer caller, allowed window/frame, input validation, and authorization.
+
+### WIN-001 — Navigation/window-open policy not located in reviewed window helpers
+- Status: OPEN_REVIEW.
+- Evidence: launcher/overlay, settings, model-selector and cropper BrowserWindow helpers configure nodeIntegration=false and contextIsolation=true; targeted inspection did not find setWindowOpenHandler, will-navigate or will-redirect handlers in those files.
+- Impact: if a privileged window can navigate to untrusted content, its preload bridge may be exposed to that content. No remote navigation exploit has been demonstrated.
+- Next: search all BrowserWindow creation and app-wide webContents hooks, trace external-link handling, and test navigation behavior.
