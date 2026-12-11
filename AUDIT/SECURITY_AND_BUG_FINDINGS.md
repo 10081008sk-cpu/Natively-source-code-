@@ -240,3 +240,14 @@ No findings have yet been re-verified under the current tracker protocol. Promot
   - `native-module/src/speaker/core_audio.rs:112-113,200-213` and `native-module/src/speaker/sck.rs:211-212` use 131,072-sample rings and do not surface push/overflow outcomes.
 - **Impact:** If the DSP consumer falls behind and a ring fills, incoming audio may be dropped without an explicit counter or UI/log signal. The ring capacities and 5ms consumer polling provide headroom; actual loss is unproven.
 - **Recommended validation:** stress the capture consumer under CPU load, measure overflow/drop counts and end-to-end STT continuity on Windows 10 low-spec hardware; decide whether to add bounded overflow telemetry or adjust capacity/policy. No fix is authorized or applied.
+
+
+### AUD-002 — Microphone recovery reattaches an incomplete audio-processing path
+- **Status:** VERIFIED_CODE_PATH_DEFECT; **severity:** Medium (conditional functional regression after microphone capture error); **confidence:** High from direct source comparison. Runtime reproduction and platform tests were not run.
+- **Evidence:**
+  - The normal microphone path in `electron/main.ts:1636-1720` applies optional microphone noise suppression, routes microphone audio to the interviewer STT channel in Mock Interview Mode, and suppresses user-channel writes in Only Interviewer Mode. It also maintains the zero-fill watchdog and capture diagnostics.
+  - The microphone recovery path in `electron/main.ts:2586-2644` recreates the capture and manually attaches only `data`, `sample_rate_changed`, `speech_ended`, and error-recovery listeners. Its data callback writes the raw chunk directly to `googleSTT_User`.
+  - Consequently, after a microphone capture error and successful recreation, the replacement capture no longer follows the same routing/processing rules as the normal `wireMicCapture` path: Mock Interview Mode may stop feeding the interviewer STT channel; Only Interviewer Mode may begin feeding user STT; configured mic noise suppression is bypassed; and the replacement instance lacks the standard no-chunks/zero-fill watchdog and normal chunk diagnostics.
+- **Impact:** A transient microphone device failure can change transcription behavior for the remainder of the meeting even though the recovery log reports success. The precise user-visible effect depends on active mode and noise-cancellation setting.
+- **Recommended direction:** Reuse the shared `wireMicCapture` method when wiring a recovered capture, rather than maintaining a second hand-written subset of listeners. Before any repair, add regression tests covering normal and post-recovery behavior in Mock Interview Mode, Only Interviewer Mode, noise cancellation on/off, and watchdog reporting. No source change was made.
+- **Validation limits:** Static source comparison only; no runtime reproduction, unit test, build, or Windows hardware test was performed.
