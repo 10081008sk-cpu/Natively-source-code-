@@ -250,7 +250,7 @@ Use a weighted, auditable denominator, not intuition:
 
 ## Current status (after audit run 8)
 - Overall: NOT COMPLETE; no defensible overall percentage established.
-- Manifest: 61 IN_PROGRESS, 2,864 NOT_STARTED, 0 AUDITED (2,925 total rows). IN_PROGRESS indicates partial inspection, not completed audit.
+- Manifest: 60 IN_PROGRESS, 2,865 NOT_STARTED, 0 AUDITED (2,925 total rows). IN_PROGRESS indicates partial inspection, not completed audit.
 - Findings added in runs 7–8: REQ-003 (hardcoded Sherpa-to-Web-Speech fallback), REST-001 (below-threshold REST final buffer), and STT-006 (Speechmatics advertised but not wired to runtime factory). AUD-002 from run 6 remains recorded.
 - Remaining STT work: full caller and test review for each provider; ElevenLabs and any other provider implementations; custom endpoint SSRF/redirect and credential scope; fallback policy; provider status consistency; native overflow/error telemetry; platform integration testing. Wider IPC, RAG, dependency, security, and packaging audit remains open.
 - Next checkpoint: finish remaining STT provider classes and trace Speechmatics selection through settings/preload/IPC; inspect OpenAI fallback transition and final flush tests; then resume broader security and architecture gates. No repairs authorized or applied.
