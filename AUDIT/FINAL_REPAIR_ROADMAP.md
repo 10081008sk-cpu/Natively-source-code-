@@ -48,3 +48,9 @@ No repairs have been applied. Each item requires a final audit review and explic
 10. **NET-001 / IPC-001 / WIN-001 — Complete threat-model review.** Do not apply blanket restrictions that break intentional local custom endpoints; define safe local-provider exceptions and validate the IPC/navigation trust boundary before proposing a minimal fix.
 
 These are audit recommendations only; no source changes have been made.
+
+
+11. **STT-005 — Restore Custom STT UI-to-main IPC bridge.** Expose a typed `setCustomSttConfig` method and a typed `testSttConnection` contract that forwards endpoint/model/payload/header data; align provider unions across renderer, preload, IPC and CredentialsManager; then repair the separate RestSTT construction issue in STT-003. Acceptance: UI can save, reload and test a custom endpoint and actual transcription completes with configured auth and response parsing.
+12. **SEC-002 — Fix symlink validation at the enforcement point.** Use canonical realpath validation without a lexical fallback that re-accepts outside targets; call the validator from every relevant IPC path or replace raw paths with opaque screenshot IDs. Add real temporary-directory symlink regression tests for both preview and analysis.
+13. **NET-001 — Custom provider URL policy.** Threat-model custom profile import/sync and redirects before choosing controls. If needed, enforce scheme/redirect/DNS policy while explicitly supporting user-approved localhost/private endpoints. Do not blindly apply the current helper because it blocks intentional local services.
+14. **TEST-001 — Add runtime coverage to the repair validation plan.** Build/typecheck, Windows installer resource checks, IPC sender tests, symlink tests, custom STT bridge tests and provider fallback tests are required before repair acceptance.
