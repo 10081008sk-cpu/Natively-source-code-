@@ -89,3 +89,24 @@ Use a weighted, auditable denominator, not intuition:
 - Import reconciliation: source-root extracted count matches Git tree count (2,922); skipped-file review identifies a required Sherpa decoder absent from the imported tree.
 - Category gates: NOT COMPLETE; initial evidence review only.
 - Next checkpoint: as listed above.
+
+
+### 2026-12-11 — Audit run 1 continuation: image analysis, IPC surface, custom STT and endpoint paths
+- Branch HEAD at continuation start: `df3e91958e32bfe559af7b366d871601f007e29d`; application source baseline unchanged at `d0d77a731fccea099deb88ac973c01ac2cfa437b`.
+- Extended source inspection to `electron/LLMHelper.ts`, `electron/audio/OpenAIStreamingSTT.ts`, `electron/audio/RestSTT.ts`, `electron/audio/LocalWhisperSTT.ts`, `electron/audio/NodeWhisperSTT.ts`, `electron/audio/dnsHelpers.ts`, and Settings/ModelSelector/Cropper window helpers.
+- Traced `analyze-image-file` through LLMHelper: path is lexically checked against userData but not realpath-resolved; downstream image processing reads the path. Promoted symlink canonicalization concern to SEC-002, with local symlink precondition and provider-scope qualification documented.
+- Counted 269 direct `safeHandle` registrations in ipcHandlers.ts; wrapper has no shared sender/frame authorization. Per-channel review remains open.
+- Confirmed custom STT selection path inconsistency: IPC accepts `custom-stt`, main reads endpoint but does not pass it to RestSTT, and RestSTT provider map has no `custom-stt` key. Added STT-003.
+- Expanded fallback review: multiple missing-key branches fall back to Google or Web Speech; connected state reports original provider instead of effective provider. Added STT-004.
+- Traced custom LLM and OpenAI-compatible STT endpoint paths; no host/scheme allowlist found in inspected code. Because user-configured local endpoints are an intended feature, SSRF is an open threat-model review, not a verified vulnerability.
+- Reviewed launcher, overlay, settings, model-selector and cropper window options: all inspected set nodeIntegration=false and contextIsolation=true. Navigation/window-open policy not found in these helpers; further global trace remains open.
+- LocalWhisperSTT active provider uses worker_threads and Whisper-specific worker/model cache; NodeWhisperSTT separately references whisper-node. Full call-site/dependency cleanup inventory remains open.
+- No source files were modified.
+- Next exact checkpoint: trace all renderer entry points and privileged IPC callers; inspect custom provider endpoint parsing and redirect/DNS policy; inspect full Local Whisper worker/model lifecycle and call sites; verify custom STT behavior in UI/tests; inspect all remaining BrowserWindow creation/navigation hooks; continue security review of filesystem, licensing, IPC, and provider secrets.
+
+## Current status (after run 1 continuation)
+- Overall: NOT COMPLETE.
+- Verified file-level coverage: 0 files marked AUDITED; 24 files have IN_PROGRESS evidence notes. This is not an overall percentage.
+- Confirmed source findings: SEC-001, STT-001, STT-002, REQ-001, REQ-002, STT-003, STT-004; SEC-002 is a verified path-validation gap with exploitability conditions documented. NET-001, IPC-001 and WIN-001 remain open reviews.
+- Category gates remain IN PROGRESS / NOT STARTED; runtime builds/tests not run.
+- Next checkpoint: as listed above.
