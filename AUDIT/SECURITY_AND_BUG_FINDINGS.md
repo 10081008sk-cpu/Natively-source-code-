@@ -266,3 +266,15 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - **Impact:** A short final phrase may be omitted when the REST provider's remaining PCM buffer is below 4,000 bytes at meeting stop. The duration represented depends on sample rate and channel count.
 - **Recommended direction:** On terminal finalize/stop, upload any non-empty valid PCM buffer (or merge it with the preceding buffer); retain the threshold only for ordinary streaming flushes. Add tests for below-threshold final buffers and stop-during-upload queueing. No source change was made.
 - **Validation limits:** Static source trace only; no provider API call or test was run.
+
+
+### STT-006 — Speechmatics is offered as a provider but is not wired into the runtime provider factory
+- **Status:** VERIFIED_FEATURE_WIRING_GAP; **severity:** Medium (selected provider is not used); **confidence:** High for the tracked branch.
+- **Evidence:**
+  - `src/config/stt.constants.ts:8,123-137` declares `speechmatics` in `SttProviderId` and `STT_PROVIDERS`, making it an advertised provider option.
+  - `electron/services/CredentialsManager.ts:35-36,119-128,274-278` includes `speechmatics` in the persisted provider type and getter/setter union.
+  - The active `electron/main.ts` factory handles `groq`, `azure`, `ibmwatson`, and `custom-stt` in its REST branch (`1175-1210`), but has no `speechmatics` branch. It then reaches the unknown-provider fallback, which calls `_safeGoogleSTT` (`1228-1235` and `1100-1104`).
+  - The tracked source tree contains no Speechmatics-specific STT provider implementation. The Speechmatics conditional inside `RestSTT.ts` only adds a request form field if a configured endpoint contains that string; it does not add Speechmatics to the provider union/config map.
+- **Impact:** Selecting Speechmatics does not create a Speechmatics connection. It instead attempts Google STT (or fails if Google credentials are unavailable), so the effective provider differs from the selected provider.
+- **Recommended direction:** Either implement and wire Speechmatics end-to-end (credentials, provider config/transport, runtime factory, status reporting and tests), or remove/disable the advertised option until it is supported. No source change was made.
+- **Validation limits:** Static source/tree inspection only; no UI selection, build, or live provider test was run.
