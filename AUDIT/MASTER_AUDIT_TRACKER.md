@@ -186,3 +186,23 @@ Use a weighted, auditable denominator, not intuition:
 - INT-001 is recorded for the missing premium KnowledgeOrchestrator modules and disabled Profile Intelligence in the tracked checkout; intended omission still needs confirmation.
 - No source changes or repairs were made.
 - Next checkpoint: as listed above.
+
+
+### 2026-12-11 — Audit run 5: native audio capture and buffering
+- Verified the prior checkpoint at branch HEAD `272c5b15b81e58e5512702d903218fccd977c0af`; source changes remain absent when compared with the original baseline.
+- Inspected `SystemAudioCapture.ts`, `MicrophoneCapture.ts`, `nativeModuleLoader.ts`, native Rust NAPI capture classes, audio configuration, CPAL microphone capture, WASAPI loopback, CoreAudio Tap and ScreenCaptureKit implementations.
+- **Data flow:** Main wires system and mic capture events to the selected STT provider. Each path sets the provider's sample rate from the capture device, applies optional JS noise suppression, then writes the Buffer to the STT instance. Mock Interview Mode routes mic to interviewer STT; Only Interviewer Mode drops mic data before user STT while keeping capture active for diagnostics.
+- **Capture lifecycle:** System audio creates its Rust monitor lazily in `start()`; microphone creates its CPAL stream in its Rust constructor and starts it later. Both emit owned Node Buffers while recording, ignore late chunks after JS-side stop, defer native stop to `setImmediate`, and clear listeners in `destroy()`. Rust stop joins the DSP/capture thread.
+- **Buffering:** Native frames are 20ms at the native sample rate. Rust coalesces three frames (60ms) per NAPI callback and flushes a partial batch after 100ms; DSP polling interval is 5ms. Microphone and Windows WASAPI use 32,768-sample rings (~680ms at 48kHz); CoreAudio and SCK use 131,072-sample rings (~2.73s at 48kHz). These are short transport queues, not a retained 30-second audio history buffer.
+- **Open reliability concern:** CPAL `try_push`, WASAPI `push_slice`, CoreAudio and SCK ring pushes do not report overflow to JS/logs in the inspected code. Under overload, samples may be dropped without a diagnostic counter. No load test was run, so actual overflow or user-visible loss is not established.
+- **Sample-rate handling:** The VAD decimates a copy to 16kHz for WebRTC VAD checks; the emitted STT frames remain at native sample rate, and main updates the STT provider's sample rate from the capture object. The 16kHz constant is not the emitted capture rate.
+- **Windows-specific limitation:** WASAPI source comments state default capture follows eMultimedia/eConsole or explicit device selection and does not separately track the eCommunications role. This can matter when meeting applications route audio through a communications endpoint; runtime behavior on Windows was not tested.
+- Manifest rows updated to IN_PROGRESS for the ten audio TypeScript/Rust files inspected. No file marked AUDITED. No build, native compilation, runtime capture test, stress test, or Windows hardware test was run. No source code was changed.
+- Exact next checkpoint: inspect the audio recovery handlers, native ring-buffer overflow behavior and actual Windows device-role selection; trace STT provider write/flush/stop and custom endpoint transport; verify whether a separate 30-second in-memory audio history buffer exists elsewhere; then continue provider-data-scope, security and packaging gates.
+
+## Current status (after audit run 5)
+- Overall: NOT COMPLETE; no overall percentage established.
+- Manifest: 56 IN_PROGRESS, 2,869 NOT_STARTED, 0 AUDITED (2,925 total rows). IN_PROGRESS indicates partial evidence only.
+- Native audio architecture has been mapped at a first-pass level; buffer overflow observability, recovery and Windows device-role behavior remain open. The inspected native rings are sub-3-second transport queues; no 30-second retention buffer was found in this inspected path.
+- No source changes or repairs were made.
+- Next checkpoint: as listed above.
