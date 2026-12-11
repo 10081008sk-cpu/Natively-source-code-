@@ -146,3 +146,42 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - Evidence: launcher/overlay, settings, model-selector and cropper BrowserWindow helpers configure nodeIntegration=false and contextIsolation=true; targeted inspection did not find setWindowOpenHandler, will-navigate or will-redirect handlers in those files.
 - Impact: if a privileged window can navigate to untrusted content, its preload bridge may be exposed to that content. No remote navigation exploit has been demonstrated.
 - Next: search all BrowserWindow creation and app-wide webContents hooks, trace external-link handling, and test navigation behavior.
+
+
+## Audit run 2 — renderer, tests, filesystem validation and custom STT bridge
+
+### SEC-002 clarification — the realpath helper is bypassed and has a symlink fallback flaw
+- Status: VERIFIED_PATH_VALIDATION_GAP; severity: Medium; confidence: High for source behavior.
+- Source baseline: `92fe937a1f8c0f4bba4b52467f5674cc5c3cff09` (application source unchanged from `d0d77a731fccea099deb88ac973c01ac2cfa437b`).
+- Evidence:
+  - `electron/ipcHandlers.ts:388-403` handles `analyze-image-file` with a lexical `path.resolve` + prefix test and never calls `validateImagePath`.
+  - `electron/utils/curlUtils.ts:289-321` calls `fs.realpathSync` but if the canonical path is outside the allowed root, it still accepts the original path when that original lexical path is under userData. A symlink inside userData pointing outside therefore passes the fallback check.
+  - `electron/ipcHandlers.ts:242-248` `get-image-preview` accepts a renderer-supplied path and forwards it without any path validation.
+  - `electron/ScreenshotHelper.ts:766-787` reads the path as supplied.
+- Test review:
+  - `electron/utils/__tests__/validateImagePath.test.mjs:24-78` tests traversal, outside roots and invalid values but contains no symlink-escape test.
+  - `electron/services/__tests__/ImagePathValidation.test.mjs:14-166` is largely static source-text assertions; it does not execute a symlink test. Some regex logic is weak and can pass without proving the desired validation path.
+- Impact: the shared helper's comment promises symlink protection but the original-path fallback defeats it for an existing symlink; two IPC paths also bypass the helper. SEC-001 remains the direct arbitrary image-preview read path; SEC-002 covers image-analysis path validation and the misleading helper.
+- Runtime exploit reproduction not performed.
+
+### STT-005 — Custom STT settings/test UI is not wired through the preload bridge
+- Status: VERIFIED_INTEGRATION_DEFECT; severity: High for custom STT feature; confidence: High.
+- Evidence:
+  - `src/components/SettingsOverlay.tsx:767-792` calls `window.electronAPI.setCustomSttConfig`.
+  - No `setCustomSttConfig` property or bridge mapping exists in `electron/preload.ts` (reviewed API interface and exposed object, lines 1-220 and 700-760); main does have `set-custom-stt-config` at `electron/ipcHandlers.ts:1719-1745`.
+  - `src/components/SettingsOverlay.tsx:746-753` passes custom endpoint/model/payload configuration as the fourth argument to `testSttConnection`.
+  - Preload's `testSttConnection` type/implementation at `electron/preload.ts:110,720` accepts/forwards only provider, key and region. Main handler accepts `extraParams` at `electron/ipcHandlers.ts:1924`; the fourth argument is discarded by the preload wrapper.
+  - `electron/preload.ts:88,707` and `src/types/electron.d.ts:138` omit `custom-stt` from setSttProvider's declared provider union, while the Audio UI includes it at `SettingsOverlay.tsx:326,1441` and main IPC accepts it at `ipcHandlers.ts:1699`.
+  - Main factory also fails to construct custom RestSTT (STT-003).
+- Impact: Custom STT configuration save cannot invoke its main-process IPC handler through the exposed API; the connection test cannot send endpoint/model/payload settings; provider type contracts disagree across UI, preload, IPC and CredentialsManager.
+- No runtime UI test or build was run.
+
+### NET-001 update — SSRF helper exists but is not wired to custom provider fetch
+- `electron/utils/curlUtils.ts:149-236` defines `validateUrlForSsrf`, but a repository search of the inspected source found only its definition and no call site.
+- `electron/LLMHelper.ts:2086-2088,2111-2132` parses the saved custom cURL template, substitutes the URL and calls `fetch(url)` without invoking that helper or setting an explicit redirect policy. Default fetch redirect handling remains in effect.
+- `src/components/settings/AIProvidersSettings.tsx:445-472` exposes explicit user-saved custom provider profiles. Local/self-hosted endpoints are intended, so do not label this an externally exploitable SSRF without a stronger threat model (e.g. untrusted imported/synced profiles, attacker-controlled profile writes, or remote control of config).
+- The existing helper itself rejects loopback/private addresses and therefore cannot simply be applied wholesale without breaking supported local endpoints. Review allowlist/opt-in local exceptions, DNS resolution/rebinding and redirect destination validation in a future security pass.
+
+### TEST-001 — tests inspected; no execution evidence
+- Inspected `ImagePathValidation.test.mjs`, `validateImagePath.test.mjs`, `ProviderGatewayPolicy.test.mjs`, `LocalWhisperStopFlush.test.mjs`, `CredentialStorage.test.mjs`, `TrialIpcRedaction.test.mjs`, and `ExternalUrlIpc.test.mjs`.
+- These files contain useful source assertions, but they do not prove the full runtime behavior. No test runner, build, typecheck or installer test was executed in this remote source review.
