@@ -196,3 +196,19 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - `SafeIPC` registers `ipc:message`, `ipc:response`, and `ipc:port` listeners at `electron/main/SafeIPC.ts:92-107`, but no `new SafeIPC`/constructor use was found in main.ts. Active use is unverified; the alternate `electron/preload/index.ts` was not identified as the preload configured by active WindowHelper.
 - Positive control: `open-external` at `ipcHandlers.ts:2773-2792` restricts destinations to a specific Gmail URL or the Apple system-preferences protocol; `ExternalUrlIpc.test.mjs:14-37` tests this handler's allowlist/logging behavior.
 - Risk conclusion remains OPEN: authorization should be classified by each channel's capability, caller, sender window, payload and consequences. The wrapper's lack of a common guard is a design concern, not by itself proof that all handlers are vulnerable.
+
+
+### IPC-001 — Revalidation of handler inventory
+- **Status:** OPEN_DESIGN_REVIEW; no global vulnerability conclusion.
+- **Count correction:** Current branch source contains 269 direct `safeHandle` invocations in `electron/ipcHandlers.ts` (258 double-quoted, 9 single-quoted, 2 multiline). The prior 267 count omitted the two multiline resize handlers.
+- **Evidence:** `electron/ipcHandlers.ts:33-37` wrapper only removes/registers handlers; explicit sender-window checks at `154-195` are limited to the two resize channels. Direct channel samples show path operations, app/window controls, credentials, trial/profile, custom providers, audio, RAG, and code-execution capabilities; their complete caller and input-validation matrix is still being built.
+- **Separate IPC surfaces:** `electron/CropperWindowHelper.ts:100-136` has two direct `ipcMain.on` listeners; `ipcHandlers.ts:860-867` has `forward-log-to-file`; `electron/main.ts:423-450` registers platform-conditional stealth-tap channels and `main.ts:3531-3553` registers Ollama discovery. Do not conflate these with the 269 safeHandle count.
+
+### IPC-002 — Cropper selection events are not bound to the cropper sender
+- **Status:** VERIFIED_AUTHORIZATION_GAP; **severity: Low** (active-selection interference / UI availability); **confidence: High** for the missing sender binding. Runtime reproduction not performed.
+- **Evidence:**
+  - `electron/CropperWindowHelper.ts:100-136` registers `cropper-confirmed` and `cropper-cancelled` listeners. The confirmation listener validates rectangle shape and screen bounds, and both listeners check active-selection state through `resolveCurrentSelection` / `rejectCurrentSelection`; neither verifies that `event.sender` is the active cropper window's `webContents`.
+  - `electron/preload.ts:382-384,1438-1440` exposes `cropperConfirmed` and `cropperCancelled` on the shared `electronAPI` object. The active app uses this preload for multiple windows.
+  - `src/App.tsx:43-52` conditionally renders the Cropper component for the cropper route, but the preload methods are not scoped to that route/window.
+- **Impact:** A compromised or otherwise misbehaving renderer that has the shared preload API can submit an in-bounds rectangle or cancel an in-progress crop selection. The impact is limited to the cropper selection flow; this finding does not establish arbitrary file access or code execution.
+- **Recommended direction:** Bind both events to the current cropper window's `webContents` (and expected frame/origin) before accepting a selection or cancellation. Add tests proving other renderer windows cannot complete/cancel a crop.
