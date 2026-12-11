@@ -127,7 +127,7 @@ Use a weighted, auditable denominator, not intuition:
 
 ## Current status (after audit run 2)
 - Overall: NOT COMPLETE; no overall percentage established.
-- Manifest: 40 files have IN_PROGRESS evidence notes; 0 files marked AUDITED. This is a count of files with partial inspection evidence, not completion.
+- Manifest: 41 files have IN_PROGRESS evidence notes; 0 files marked AUDITED. This is a count of files with partial inspection evidence, not completion.
 - Confirmed source/requirement findings now include STT-005 in addition to the previously recorded items; NET-001 remains threat-model review; test execution and runtime reproduction remain unperformed.
 - Category gates remain open. No repair work was performed.
 - Next checkpoint: as listed above.
@@ -141,3 +141,5 @@ Use a weighted, auditable denominator, not intuition:
 - Verified positive allowlist control for `open-external`; selected test asserts the allowlist.
 - No source files were modified. Only audit documents are updated.
 - Next exact checkpoint: complete the 267-channel privilege matrix, starting with file read/write/delete, app lifecycle/window control, credential/license/trial, audio/device, custom provider/network, RAG/profile/reference-file and code-execution channels; inspect sender/frame and input validation for each.
+
+- Post-write verification before this tracker-only count correction: branch HEAD `21d0e3aeda452e290576c16c709b62727bac595e`; recursive tree untruncated; compare from baseline showed exactly five changed paths and all five are under `AUDIT/`; manifest has 2,925 file rows (plus header), 41 IN_PROGRESS and 0 AUDITED.
