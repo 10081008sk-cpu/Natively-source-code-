@@ -239,3 +239,18 @@ Use a weighted, auditable denominator, not intuition:
 - New findings recorded: REQ-003 (hardcoded Sherpa-to-Web-Speech fallback) and REST-001 (below-threshold final REST audio buffer not uploaded), in addition to AUD-002 from run 6.
 - Remaining STT work includes full provider-by-provider review (Soniox, OpenAI, Natively Pro, Speechmatics, ElevenLabs), custom endpoint validation and data-flow, retry/backpressure behavior, native error/overflow instrumentation, and integration tests. Wider IPC, RAG, dependency, security, and packaging audit remains open.
 - Next checkpoint: inspect Soniox/OpenAI/Natively Pro/Speechmatics provider write, reconnect, buffer, finalize and stop behavior; then trace active app lifecycle and settings for fallback, privacy and language policy. No repairs authorized or applied.
+
+
+### 2026-12-12 — Audit run 8: additional cloud STT provider wiring
+- Continued from run 7 by inspecting `SonioxStreamingSTT.ts`, `OpenAIStreamingSTT.ts`, `NativelyProSTT.ts`, the STT provider constants, and the runtime factory in `electron/main.ts`.
+- **Finding STT-006:** Speechmatics is present in the UI provider constants and CredentialsManager provider type, but the active `main.ts` factory has no Speechmatics branch. The provider reaches the unknown-provider fallback and attempts Google STT instead. The tracked tree contains no Speechmatics-specific provider class. Recorded as a verified feature-wiring gap, severity Medium.
+- **Provider observations:** Soniox uses a bounded 500-chunk pre-connect buffer, endpoint finalization, keepalive and capped exponential reconnect; OpenAI has a 30-second raw-audio rolling prebuffer and switches to REST when configured with a custom endpoint or after WebSocket failure; Natively Pro uses per-channel connections, bounded 500-chunk buffering with overflow telemetry, and a capped reconnect strategy. These are source observations, not runtime validation.
+- Manifest updated to `IN_PROGRESS` for Soniox, OpenAI and Natively Pro provider files. None marked `AUDITED`.
+- No test suite, build, typecheck, provider integration test, or live network test was run. No application source was modified.
+
+## Current status (after audit run 8)
+- Overall: NOT COMPLETE; no defensible overall percentage established.
+- Manifest: 61 IN_PROGRESS, 2,864 NOT_STARTED, 0 AUDITED (2,925 total rows). IN_PROGRESS indicates partial inspection, not completed audit.
+- Findings added in runs 7–8: REQ-003 (hardcoded Sherpa-to-Web-Speech fallback), REST-001 (below-threshold REST final buffer), and STT-006 (Speechmatics advertised but not wired to runtime factory). AUD-002 from run 6 remains recorded.
+- Remaining STT work: full caller and test review for each provider; ElevenLabs and any other provider implementations; custom endpoint SSRF/redirect and credential scope; fallback policy; provider status consistency; native overflow/error telemetry; platform integration testing. Wider IPC, RAG, dependency, security, and packaging audit remains open.
+- Next checkpoint: finish remaining STT provider classes and trace Speechmatics selection through settings/preload/IPC; inspect OpenAI fallback transition and final flush tests; then resume broader security and architecture gates. No repairs authorized or applied.
