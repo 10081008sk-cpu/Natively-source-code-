@@ -66,3 +66,6 @@ These are audit recommendations only; no source changes have been made.
 
 
 18. **AUD-001 — Validate native audio ring-buffer overflow under load.** Add a Windows 10 low-spec stress/continuity test that measures producer drops and STT delivery under sustained CPU pressure; only then decide whether bounded overflow telemetry, capacity changes or backpressure are needed. Do not enlarge buffers blindly or confuse the short capture transport queues with the separate 30-second in-memory history requirement. Audit only; no repair is authorized.
+
+
+19. **STT-007 — Make ElevenLabs streaming teardown drain-safe.** Evidence: `electron/audio/ElevenLabsStreamingSTT.ts:87-137,150-220`; caller lifecycle `electron/main.ts:3020-3045`. Ensure final buffered audio is either transmitted after reconnection/session readiness or explicitly reported as dropped before provider teardown. Add deterministic tests for stop while connecting, reconnecting, and below the send threshold. Severity Low/Medium, conditional transcription loss. Audit only; no repair is authorized.
