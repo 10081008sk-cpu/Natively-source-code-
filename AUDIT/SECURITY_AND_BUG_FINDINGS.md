@@ -287,3 +287,16 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - **Impact/conditions:** If Stop occurs while the WebSocket is connecting/reconnecting or not yet session-ready, pending audio can be discarded instead of transmitted. Even with an open session, a final sub-threshold accumulator can be lost if finalization is not accepted. This is conditional transcription loss during network/session interruption, not a security exposure.
 - **Recommended direction:** Add an explicit drain/flush completion contract that handles disconnected state (bounded retry or explicit dropped-audio status) and make meeting teardown await it within a bounded deadline. Add deterministic tests for stop-before-session-start, stop-during-reconnect, and a sub-threshold final chunk.
 - **Validation limits:** Static inspection only. No ElevenLabs integration test, mocked WebSocket lifecycle test, build, or runtime network test was run. No source change was made.
+
+
+
+### REST-002 — Persisted Groq model override is lost when recognition language is applied
+- Status: VERIFIED_SOURCE_DEFECT; severity: Low/Medium (configured model choice is silently ignored); confidence: High for the inspected construction path.
+- Evidence:
+  - electron/audio/RestSTT.ts:147-156 constructs the provider config and applies modelOverride to this.config.model.
+  - electron/audio/RestSTT.ts:188-191 implements setRecognitionLanguage by replacing the entire config with PROVIDER_CONFIGS[this.provider](this.apiKey, this.region, key); it does not reapply or retain the model override.
+  - electron/main.ts:1182-1191,1203-1205,1251 reads the persisted Groq model, passes it as the constructor override, then unconditionally calls stt.setRecognitionLanguage(sttLanguage) before returning the provider.
+  - CredentialsManager exposes persisted getGroqSttModel(), and the Settings UI loads/saves the selected Groq model.
+- Impact: The selected Groq transcription model is replaced by the default whisper-large-v3-turbo during provider initialization, even though settings retain the user's chosen model. The same reset can occur after setApiKey rebuilds the config.
+- Recommended direction: Keep model override as provider instance state and apply it whenever the provider config is rebuilt; add a deterministic test asserting selected model survives language changes and API-key rotation.
+- Validation limits: Static cross-file trace only. No test, typecheck, build, or live Groq request was run. No source change was made.
