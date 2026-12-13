@@ -69,3 +69,6 @@ These are audit recommendations only; no source changes have been made.
 
 
 19. **STT-007 — Make ElevenLabs streaming teardown drain-safe.** Evidence: `electron/audio/ElevenLabsStreamingSTT.ts:87-137,150-220`; caller lifecycle `electron/main.ts:3020-3045`. Ensure final buffered audio is either transmitted after reconnection/session readiness or explicitly reported as dropped before provider teardown. Add deterministic tests for stop while connecting, reconnecting, and below the send threshold. Severity Low/Medium, conditional transcription loss. Audit only; no repair is authorized.
+
+
+20. REST-002 — Preserve configured Groq model across REST provider config rebuilds. Evidence: RestSTT.ts:147-156,188-191 and main.ts:1182-1191,1203-1205,1251. Retain the model override as instance state and reapply it after language/API-key config changes. Acceptance: a non-default persisted Groq model remains selected after provider construction, language change and key rotation; test config payload/model value without a live provider call. Audit only; no repair authorized.
