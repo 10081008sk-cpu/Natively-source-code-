@@ -271,3 +271,23 @@ Use a weighted, auditable denominator, not intuition:
 - Manifest: 61 IN_PROGRESS, 2,864 NOT_STARTED, 0 AUDITED (2,925 rows). IN_PROGRESS means partial evidence only.
 - STT findings include REQ-003, REST-001, STT-006 and STT-007, in addition to earlier STT findings; runtime/provider integration remains untested.
 - All category gates remain open; no repairs were authorized or applied.
+
+
+### 2026-12-13 — Audit run 10: STT configuration bridge and REST provider trace
+- Re-read all five audit documents and manifest before inspection. Verified branch HEAD at start: b86a5e18603be2f007191e7960c2971a1224eefc. Compared prior run-9 checkpoint b6557f225de5aa22ee5abac4c873c9593d0da9eb to that HEAD: five commits ahead; compare API lists exactly the five AUDIT files. No source/configuration/test/workflow changes. Recursive tree contains 3,396 entries and is not truncated.
+- Resumed the exact run-9 checkpoint: REST provider tests/lifecycle and ElevenLabs settings/credential callers; traced renderer selection through constants, preload, IPC, CredentialsManager and main provider factory/status path.
+- Inspected full electron/audio/RestSTT.ts; relevant ElevenLabsStreamingSTT.ts, main.ts, ipcHandlers.ts, preload.ts, CredentialsManager.ts, src/types/electron.d.ts, src/config/stt.constants.ts and src/components/SettingsOverlay.tsx ranges. Confirmed no dedicated ElevenLabs STT test file in the recursive tree; only CredentialStorage and SttApiKeyRedaction are STT-related service tests in the matching test-name scan.
+- Added REST-002: Groq model override passed to RestSTT constructor is overwritten when main.ts subsequently calls setRecognitionLanguage(), because that setter rebuilds config without retaining the override. Evidence: RestSTT.ts:147-156,188-191; main.ts:1182-1191,1203-1205,1251. Static finding only; no test run.
+- Refined STT-003/STT-005 cross-layer evidence: SettingsOverlay calls setCustomSttConfig and passes a fourth extraParams object to testSttConnection (734-779); active preload exposes neither setCustomSttConfig nor forwarding of that fourth argument. Main reads but does not pass custom endpoint; RestSTT provider union/map excludes custom-stt and constructor indexes map directly. CredentialsManager and preload unions also omit custom-stt while IPC accepts it.
+- Refined STT-006: SettingsOverlay migrates legacy stored Speechmatics to Sherpa at load (454-460), but direct IPC still accepts Speechmatics and main has no factory branch, so direct selection follows unknown-provider Google fallback. STT constants alone are not proof of runtime support.
+- Reconfirmed REST-001 below-threshold final-buffer loss and noted ElevenLabs REST declaration vs active WebSocket runtime split. No dedicated ElevenLabs test found.
+- Updated only the five authorized AUDIT documents. Manifest: 62 IN_PROGRESS, 2,863 NOT_STARTED, 0 AUDITED (2,925 rows). stt.constants.ts moved from NOT_STARTED to IN_PROGRESS; RestSTT and SettingsOverlay evidence notes refined. No file promoted to AUDITED.
+- No source/config/test/workflow/asset/build files modified; no tests, build, typecheck, network integration, native compilation or Windows hardware tests run.
+- Exact next checkpoint: inspect OpenAIStreamingSTT custom-base-URL construction, URL validation, redirects, DNS/private-address handling and caller-supplied endpoint flow; trace equivalent custom LLM endpoint policy and dnsHelpers protections; then reconcile custom STT UI bridge with its tests and provider-data-scope rules.
+
+## Current status (after audit run 10)
+- Overall: NOT COMPLETE; no defensible overall percentage established.
+- Manifest: 62 IN_PROGRESS, 2,863 NOT_STARTED, 0 AUDITED (2,925 rows). IN_PROGRESS means partial inspection only.
+- New finding REST-002 records Groq model override loss during language config rebuild. STT-003/STT-005 received cross-layer evidence; STT-006 was refined; REST-001 was reconfirmed.
+- Category gates remain open. Runtime tests, builds, provider network tests, Windows hardware tests and full IPC matrix are not complete.
+- No Natively application changes or repairs were made.
