@@ -72,3 +72,12 @@ These are audit recommendations only; no source changes have been made.
 
 
 20. REST-002 — Preserve configured Groq model across REST provider config rebuilds. Evidence: RestSTT.ts:147-156,188-191 and main.ts:1182-1191,1203-1205,1251. Retain the model override as instance state and reapply it after language/API-key config changes. Acceptance: a non-default persisted Groq model remains selected after provider construction, language change and key rotation; test config payload/model value without a live provider call. Audit only; no repair authorized.
+
+
+### NET-002 / NET-003 — Custom endpoint network-boundary remediation
+1. Centralize outbound HTTP(S) transport for custom STT, custom LLM and cURL providers; eliminate duplicated unguarded fetch paths.
+2. Define explicit policy for intentionally supported localhost/LAN/self-hosted endpoints, with user-visible trust/consent rather than silently treating all private destinations as safe or forbidden.
+3. Resolve hostnames at connection time, reject prohibited address classes, pin the selected address for the socket, and revalidate every redirect hop. Account for IPv6, IPv4-mapped IPv6, numeric host encodings and DNS rebinding.
+4. Disable redirects by default for authenticated STT uploads; if required, enforce same-origin or strip authorization/API-key headers on origin change.
+5. Add unit/integration tests covering all custom endpoint entry points, redirects, DNS rebinding, IPv6/private addresses, auth-header forwarding, and intended local endpoint success.
+6. Keep findings open until the relevant IPC sender/frame controls, settings import paths, package HTTP client behavior and regression tests have been inspected.
