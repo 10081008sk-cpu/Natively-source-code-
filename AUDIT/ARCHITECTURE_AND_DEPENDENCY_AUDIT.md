@@ -144,3 +144,11 @@ All sections NOT STARTED. Record source evidence and exact commit SHA for every 
 - New finding: REST-002 (Groq model override lost when language config is rebuilt). Existing STT-003/STT-005 custom-STT defects received additional cross-layer evidence; STT-006 Speechmatics behavior was refined; REST-001 was reconfirmed.
 - Category gates remain open. Runtime tests, builds, provider network tests, Windows hardware tests and full IPC matrix are not complete.
 - No Natively source/configuration/test/workflow changes or repairs were made.
+
+
+### 2026-12-14 — Custom endpoint / outbound transport observations
+- `OpenAIStreamingSTT.ts`: custom base URL becomes a REST endpoint; the REST axios request is not wired to `dnsHelpers.streamingStttWsOptions`. DNS helper is only passed to WebSocket construction for the fixed vendor endpoint.
+- `LLMHelper.ts`: `chatWithCurl` uses `validateUrlForSsrf`; `executeCustomProvider` and `streamWithCustom` duplicate interpolation and use global `fetch` without the helper. These are separate live paths, not protected by the cURL-only validation call.
+- `curlUtils.ts`: helper blocks selected literal IPv4 private/loopback patterns and certain schemes, but does not resolve/pin DNS or validate redirect hops; IPv6/private representations require test coverage. A URL-only precheck is not a complete network boundary.
+- `ipcHandlers.ts`: custom OpenAI STT URL setter persists the supplied string and triggers provider reconfiguration; custom provider save handler checks payload shape / placeholder presence but not outbound destination. Full sender authorization matrix remains open.
+- These findings are static path observations; no network tests, DNS manipulation, redirect tests, or runtime exploit attempts were performed.
