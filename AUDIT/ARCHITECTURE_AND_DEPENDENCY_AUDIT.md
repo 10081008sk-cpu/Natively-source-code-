@@ -152,3 +152,12 @@ All sections NOT STARTED. Record source evidence and exact commit SHA for every 
 - `curlUtils.ts`: helper blocks selected literal IPv4 private/loopback patterns and certain schemes, but does not resolve/pin DNS or validate redirect hops; IPv6/private representations require test coverage. A URL-only precheck is not a complete network boundary.
 - `ipcHandlers.ts`: custom OpenAI STT URL setter persists the supplied string and triggers provider reconfiguration; custom provider save handler checks payload shape / placeholder presence but not outbound destination. Full sender authorization matrix remains open.
 - These findings are static path observations; no network tests, DNS manipulation, redirect tests, or runtime exploit attempts were performed.
+
+
+## Audit run 12 — custom provider and STT configuration architecture
+- Current branch HEAD inspected: `e28476ffbeb21698f44a8eaa726e90ba803cc84d`.
+- Custom OpenAI-compatible STT uses a distinct configuration path: SettingsOverlay → preload `setOpenAiSttBaseUrl` → IPC `set-openai-stt-base-url` → CredentialsManager `setOpenAiSttBaseUrl` → STT pipeline reconfiguration → `OpenAIStreamingSTT.deriveRestEndpoint()` → Axios multipart `_restUpload()`. The endpoint is user-configurable; the REST transport does not inherit WebSocket DNS options.
+- A separate UI concept for `custom-stt` exists in SettingsOverlay and an IPC `set-custom-stt-config` handler exists, but the active preload does not expose `setCustomSttConfig`; its test wrapper also truncates the renderer's fourth options argument. CredentialsManager does not define the custom-STT setters/fields referenced by that handler. Treat this as an incomplete feature bridge, distinct from the OpenAI base-URL setting.
+- Custom LLM providers are stored as cURL templates and selected through IPC. `executeCustomProvider` and `streamWithCustom` are distinct fetch transports; `chatWithCurl` is a separate Axios transport with a URL validator. Do not assume the validator covers all three.
+- Outbound provider data-scope enforcement is present and has tests in `ProviderGatewayPolicy.test.mjs`; these tests do not provide destination-network/SSRF coverage.
+- Lockfile records Axios 1.21.0; package adapter/redirect internals were not inspected in this batch. No runtime tests were executed.
