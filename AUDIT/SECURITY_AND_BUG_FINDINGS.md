@@ -316,3 +316,27 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - **Evidence:** `electron/LLMHelper.ts`: `chatWithCurl` validates the interpolated URL using `validateUrlForSsrf` before axios; `executeCustomProvider` interpolates URL and invokes global `fetch` directly; `streamWithCustom` separately interpolates URL and invokes global `fetch` directly. `electron/utils/curlUtils.ts`: `validateUrlForSsrf` checks URL syntax, selected literal host patterns and HTTPS but performs no DNS resolution/pinning and no redirect-hop validation.
 - **Impact:** The two active custom-provider paths do not receive even the existing literal-URL checks. Default fetch redirect behavior can also move a validated initial request to a different destination unless redirect handling is explicitly constrained. User-configured custom providers are intentional; determine which principals can create/import/select them and whether renderer compromise is in scope before final severity.
 - **Recommendation:** Centralize all outbound provider requests behind one validated transport; enforce protocol/host policy after interpolation and at every redirect; resolve and pin destination IPs; preserve deliberate local-provider support through explicit opt-in; add tests for redirect and DNS rebinding cases. Do not treat the helper's current IPv4 string checks as complete SSRF protection.
+
+
+## Audit run 12 evidence refinement — 2026-12-16
+
+### NET-002 — Custom OpenAI-compatible STT REST endpoint (refined)
+- Current source HEAD: `e28476ffbeb21698f44a8eaa726e90ba803cc84d`.
+- Evidence: `electron/audio/OpenAIStreamingSTT.ts` symbols `deriveRestEndpoint()` and `_restUpload()`; custom REST call uses Axios multipart upload, adds `Authorization: Bearer <apiKey>`, and sets a 30-second timeout. It does not apply the WebSocket-only `streamingStttWsOptions` resolver or an explicit destination validation step.
+- Configuration flow: `electron/preload.ts` exposes `setOpenAiSttBaseUrl`; `electron/ipcHandlers.ts` handles `set-openai-stt-base-url` and persists via `CredentialsManager.setOpenAiSttBaseUrl()`, then reconfigures the active STT pipeline. Setter does not validate URL syntax/scheme/host in the inspected path.
+- Impact: configured audio and bearer credential are sent to the selected endpoint. Since self-hosted/private endpoints are an intended feature, this is a conditional endpoint trust-boundary issue, not proof of remotely exploitable SSRF. Redirect/DNS/IPv6 behavior remains unresolved; do not assert credential forwarding across redirects without adapter-level evidence.
+
+### NET-003 — Custom LLM provider URL validation gap (refined)
+- Evidence: `electron/LLMHelper.ts`, `executeCustomProvider()` and `streamWithCustom()`: both interpolate the configured cURL template URL and issue global `fetch` without calling `validateUrlForSsrf`. `chatWithCurl()` separately validates the substituted URL before Axios.
+- `electron/ipcHandlers.ts` save-custom-provider handler checks object shape and `{{TEXT}}` presence, not URL/destination policy; switch handler retrieves saved provider by ID and activates it in LLMHelper.
+- The current validator in `electron/utils/curlUtils.ts` checks literal host patterns and protocol/path strings only; no DNS resolution/pinning or redirect-hop policy was found in the inspected helper. Intentional localhost/LAN endpoints mean policy must distinguish explicitly trusted local providers from untrusted imported/configured destinations.
+- Tests: `electron/services/__tests__/SsrfProtection.test.mjs` statically checks `chatWithCurl`/helper text patterns only; it does not cover the two unvalidated methods, STT REST, redirects or DNS rebinding. Tests were not executed.
+
+### STT-005 / STT-003 — Custom STT UI and persistence bridge (refined)
+- Evidence: `src/components/SettingsOverlay.tsx`, `handleCustomSttSave()` calls optional `window.electronAPI.setCustomSttConfig`; `electron/preload.ts` has no corresponding exposed property or IPC wrapper. The SettingsOverlay test passes a fourth custom endpoint/options argument to `testSttConnection`, while the preload method signature and invocation forward only three arguments.
+- `electron/ipcHandlers.ts` does register `set-custom-stt-config`, but calls six `setCustomStt*` methods absent from the inspected complete `electron/services/CredentialsManager.ts`; no customStt fields appear in its `StoredCredentials` interface. The handler catches exceptions and returns `success:false`. The IPC set-provider union includes `custom-stt`, but the CredentialsManager setter union does not.
+- This is a source-level broken bridge/configuration mismatch. No runtime or typecheck was performed; exact compiler/runtime effects beyond the missing method invocation are not claimed.
+
+### IPC-001 — Shared sender authorization wrapper (additional evidence)
+- `electron/ipcHandlers.ts` local `safeHandle` wrapper removes an existing handler and calls `ipcMain.handle(channel, listener)`; it does not apply common `event.sender`, frame URL, or owning BrowserWindow authorization. A small number of individual handlers may enforce their own checks; all 269-channel authorization decisions remain to be inventoried individually. This is not, by itself, proof that every channel is remotely reachable or exploitable.
+
