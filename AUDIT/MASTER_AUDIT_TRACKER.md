@@ -323,3 +323,5 @@ Use a weighted, auditable denominator, not intuition:
 - No application source/configuration/test/workflow/asset/build file was changed; no repair was authorized or applied.
 
 - Audit-document write verification: manifest evidence correction committed as `890ec36e62a1c35971ce7374b64f805e0a01e93c`; all five authorized audit documents were updated in this run. Final branch verification follows this tracker metadata update.
+
+- Manifest integrity correction: normalized 8 pre-existing malformed CSV records (unquoted comma-bearing notes / missing trailing notes column) without changing their evidence/status meaning; verified 2,925 data rows, 7 columns per row, 64 IN_PROGRESS, 2,861 NOT_STARTED, 0 AUDITED. Correction commit: `4a51cb5afa25e8d50ea12555086221b549e0b6bc`.
