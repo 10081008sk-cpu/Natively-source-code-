@@ -161,3 +161,10 @@ All sections NOT STARTED. Record source evidence and exact commit SHA for every 
 - Custom LLM providers are stored as cURL templates and selected through IPC. `executeCustomProvider` and `streamWithCustom` are distinct fetch transports; `chatWithCurl` is a separate Axios transport with a URL validator. Do not assume the validator covers all three.
 - Outbound provider data-scope enforcement is present and has tests in `ProviderGatewayPolicy.test.mjs`; these tests do not provide destination-network/SSRF coverage.
 - Lockfile records Axios 1.21.0; package adapter/redirect internals were not inspected in this batch. No runtime tests were executed.
+
+
+## 2026-12-17 — Custom STT/HTTP transport cross-layer re-verification
+- Custom STT has a multi-layer contract mismatch: renderer configuration methods are absent from preload; test parameters are truncated at preload; IPC and main call CredentialManager custom-STT accessors that do not exist in its current class/schema; main reads the custom endpoint but does not pass it to RestSTT; RestSTT provider union/config map has no custom-stt entry. Evidence: SettingsOverlay.tsx:746-779, preload.ts:110,714-724, ipcHandlers.ts:1719-1745,1924+, CredentialsManager.ts:25-58, main.ts:1182-1205, RestSTT.ts:16-24,147-156.
+- Axios lock resolution is 1.21.0. Its matching upstream Node adapter installs a redirect callback that strips Authorization/Cookie on cross-origin redirects. This narrows credential-forwarding risk but does not enforce destination policy or block redirect-to-private-network. The custom STT REST request does not configure explicit redirect restrictions or per-hop DNS/IP validation.
+- Custom LLM non-streaming and streaming custom-provider methods remain independent global-fetch sinks; cURL validation is not a shared transport boundary.
+- No test execution, live redirect, DNS rebinding, IPv6 probe or build was performed. Treat dependency-source review as static evidence only.
