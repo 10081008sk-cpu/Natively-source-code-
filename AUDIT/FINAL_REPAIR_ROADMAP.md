@@ -95,3 +95,11 @@ These are audit recommendations only; no source changes have been made.
 4. Keep IPC-001 open until sender/frame authorization is mapped per handler and active window, including custom STT, provider save/switch/import and credential retrieval.
 
 No repair is authorized or applied. Runtime tests, typecheck, build and live network validation remain prerequisites for closure.
+
+
+## Run 14 roadmap refinement — IPC and shared-preload trust boundary (2026-12-18)
+1. **IPC-001 — Per-channel authorization before common guard.** The active launcher/overlay, settings, model selector and cropper BrowserWindows share the same preload API. `safeHandle` is registration-only. Build a table for every handler and direct/event listener: allowed window/frame, actual renderer caller, input validation, data read/write, external side effects, and tests. Prioritize credential mutation/retrieval, custom provider save/delete/switch, STT configuration, screenshot/file access, code execution, RAG query/cancel, and phone mirror controls. Add targeted sender + main-frame/origin checks only after legitimate multi-window callers are mapped.
+2. **IPC-002 — Cropper sender binding.** Verify `event.sender` equals the current cropper BrowserWindow's webContents for both confirm and cancel events; reject all other senders. Preserve rectangle validation. Add cross-window spoof/cancel tests and cropper lifecycle tests.
+3. **STT-003/STT-005 — Credential model inconsistency.** Current CredentialsManager schema and provider unions omit custom STT fields and `custom-stt`, while IPC reads/writes them and main/test handlers call missing accessors. Treat this as one cross-layer feature decision and add typecheck + renderer/preload/IPC/storage/factory tests; no isolated patch.
+4. **NET-003 — Custom provider IPC trust.** URL shape/destination is not validated at save time; the save handler accepts a template after basic shape and {{TEXT}} checks. Keep endpoint validation at the final transport sink too, because saved/imported configuration can change. Explicitly preserve user-approved local/LAN endpoints.
+5. No source repairs authorized or applied. Runtime cross-window tests, typecheck, build, navigation tests and Windows validation are still required before closure.
