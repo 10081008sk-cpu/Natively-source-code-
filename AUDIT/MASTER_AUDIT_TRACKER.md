@@ -393,3 +393,9 @@ Use a weighted, auditable denominator, not intuition:
 ### Run 15 post-write integrity correction
 - A post-commit RFC-4180-style parse found the nine rewritten rows had six columns rather than the seven declared by the header. Corrected those nine rows by adding a notes field and re-parsed the complete manifest.
 - This correction is limited to the nine rows inspected in run 15. The global manifest still has nine malformed rows elsewhere; full manifest normalization remains blocked and is the next checkpoint. No status was changed to AUDITED.
+
+
+### Run 15 final reconciliation correction
+- Re-ran a complete CSV parser over the final manifest after the two post-write corrections. The parser reports exactly 2,925 data records, all with the seven header columns, balanced quoting, and no malformed rows. The nine rows normalized in this run are the nine rows previously flagged by the parser; there are no remaining malformed rows in this validation.
+- Final manifest status counts: 65 IN_PROGRESS, 2,860 NOT_STARTED, 0 AUDITED (2,925 total). The increase from 64 to 65 IN_PROGRESS is the newly inspected `src/components/Cropper.tsx` row. No file was marked AUDITED.
+- This supersedes the earlier run-15 statements that the manifest remained globally malformed or blocked. Import/tree reconciliation itself remains a separate open gate; CSV syntax validation does not prove path inventory completeness.
