@@ -113,3 +113,8 @@ No repair is authorized or applied. Runtime tests, typecheck, build and live net
 5. **AUD-CSV-001 — Repair audit manifest integrity before relying on its statuses.** Preserve every original path, size, blob SHA, classification, status and evidence/notes content; parse with a standards-compliant CSV parser; compare the resulting row set to the branch tree and import report; report duplicate/missing/extra paths and status counts. Do not silently drop historical evidence or mark files audited during normalization.
 
 No application repair is authorized or applied. These are audit-only recommendations.
+
+
+### AUD-CSV-001 status update — run 15
+<badge>Resolved as an audit-document integrity issue</badge>
+The nine rows flagged by the first post-write parser were the nine rows normalized in this batch; each was corrected to the seven-column schema. A final full-file parse verified 2,925 data rows, all seven columns, balanced quoting and no malformed rows. Statuses: 65 IN_PROGRESS, 2,860 NOT_STARTED, 0 AUDITED. This closes the CSV syntax/column-count issue only. It does not close manifest-to-Git-tree/import-report reconciliation or authorize any application repair.
