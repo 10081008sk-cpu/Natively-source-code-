@@ -374,3 +374,21 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 
 ### NET-003 — Custom provider save/switch IPC caller boundary (additional evidence)
 - **Evidence:** `ipcHandlers.ts:1444-1578` exposes get/save/delete/switch custom/cURL provider handlers. Save validates basic shape and prompt placeholder but not URL/destination. Switch resolves the provider by renderer-supplied ID and activates it in LLMHelper. These handlers do not inspect event.sender/frame. Preload exposes save/get/delete methods. The exact renderer switching call path was not found in the inspected preload API, so caller mapping remains open; do not infer reachability beyond the exposed methods.
+
+
+## Audit run 15 — screenshot and file IPC re-verification (2026-12-19)
+
+### SEC-001 / SEC-002 — path-capability clarification
+- `electron/ipcHandlers.ts:242-248`: `get-image-preview` accepts a renderer-provided path and calls `appState.getImagePreview(filepath)` without path validation or sender/frame authorization.
+- `electron/ScreenshotHelper.ts` `getImagePreview` (current method, previously mapped at lines 766-787) uses `existsSync`, `stat`, then `readFile` and returns file bytes as a base64 PNG data URL. This confirms the preview path is a local-file read sink.
+- `electron/ipcHandlers.ts:389-399`: `analyze-image-file` uses `path.resolve` and a lexical `startsWith(userDataDir + path.sep)` test, then passes the path to `LLMHelper.analyzeImageFiles`. `LLMHelper.ts` `analyzeImageFiles` routes paths to `generateWithVisionFallback`; provider/image processing uses filesystem reads (including `processImage`). A symlink or symlinked parent under userData can make a lexically in-root path resolve outside; this is a conditional local-file exposure, not a demonstrated remote exploit.
+- `electron/ipcHandlers.ts:203-212`: `delete-screenshot` applies the same lexical prefix check and delegates to `ScreenshotHelper.deleteScreenshot`, which calls `fs.promises.unlink(path)`. A final-component symlink is unlinked itself, while a symlink in a parent component can redirect the unlink to a different directory entry; do not conflate those cases. No filesystem exploit test was run.
+- Correction: `electron/utils/curlUtils.ts` `validateImagePath` resolves existing paths with `fs.realpathSync` and checks the resolved path against allowed roots. A successful resolution outside the roots is rejected. Historical text claiming that a successful outside realpath is accepted was inaccurate. The exposed IPC handlers above do not call this helper; the bypass at the enforcement point is the confirmed gap. The helper's lexical fallback occurs only when realpath throws and requires separate error/race analysis.
+- No renderer sender/frame authorization is performed in the three inspected handlers. `safeHandle` at `ipcHandlers.ts:33-37` only registers the callback.
+
+### IPC-002 — cropper event sender binding
+- Renderer caller confirmed in `src/components/Cropper.tsx`: selection completion calls `electronAPI.cropperConfirmed(bounds)`; Escape calls `electronAPI.cropperCancelled()`.
+- `electron/preload.ts` exposes these as `ipcRenderer.send` wrappers without per-window scoping.
+- `electron/CropperWindowHelper.ts:106-135` process-wide listeners validate rectangle structure/bounds for confirm but do not compare `event.sender` to the active cropper webContents; cancel ignores sender. Static cross-window interference risk remains; no runtime test.
+
+These are source-level findings. No test, build, typecheck, live exploit, or Windows validation was performed.
