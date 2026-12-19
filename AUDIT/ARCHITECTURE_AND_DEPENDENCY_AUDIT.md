@@ -188,3 +188,7 @@ All sections NOT STARTED. Record source evidence and exact commit SHA for every 
 
 ### Manifest integrity blocker
 The fetched manifest has 2,925 physical data lines but is not valid seven-column CSV globally: inspected examples show quote runs, stray separators, and notes split across apparent columns. Nine inspected rows were rewritten as valid seven-column records, preserving status as IN_PROGRESS and consolidating the evidence summary. All other rows remain untouched; do not infer that global manifest integrity is restored.
+
+
+### Manifest final parse verification — run 15
+The initial run-15 post-write parse identified nine six-column records, all among the nine rows rewritten for this batch. Those rows were corrected with a seventh notes column. A final full-file parse now confirms 2,925 data rows, seven columns in every row, balanced quoting, and zero malformed rows. Status counts are 65 IN_PROGRESS, 2,860 NOT_STARTED, and 0 AUDITED. The earlier statement that nine malformed rows remained elsewhere is superseded and withdrawn. Inventory-to-tree reconciliation remains open independently of CSV syntax.
