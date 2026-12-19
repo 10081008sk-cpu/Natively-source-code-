@@ -388,3 +388,8 @@ Use a weighted, auditable denominator, not intuition:
 - SEC-002 wording refined: successful realpath resolution in validateImagePath rejects an outside symlink target; the exposed IPC paths bypass the helper. Keep the finding focused on bypassed enforcement and lexical handler checks.
 - No files were marked AUDITED. No source changes or repairs were made.
 - Next checkpoint: as listed above.
+
+
+### Run 15 post-write integrity correction
+- A post-commit RFC-4180-style parse found the nine rewritten rows had six columns rather than the seven declared by the header. Corrected those nine rows by adding a notes field and re-parsed the complete manifest.
+- This correction is limited to the nine rows inspected in run 15. The global manifest still has nine malformed rows elsewhere; full manifest normalization remains blocked and is the next checkpoint. No status was changed to AUDITED.
