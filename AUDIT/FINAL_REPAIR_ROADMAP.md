@@ -118,3 +118,11 @@ No application repair is authorized or applied. These are audit-only recommendat
 ### AUD-CSV-001 status update — run 15
 <badge>Resolved as an audit-document integrity issue</badge>
 The nine rows flagged by the first post-write parser were the nine rows normalized in this batch; each was corrected to the seven-column schema. A final full-file parse verified 2,925 data rows, all seven columns, balanced quoting and no malformed rows. Statuses: 65 IN_PROGRESS, 2,860 NOT_STARTED, 0 AUDITED. This closes the CSV syntax/column-count issue only. It does not close manifest-to-Git-tree/import-report reconciliation or authorize any application repair.
+
+
+## Run 16 refinement — screenshot capability and queue ownership (2026-12-20)
+1. **SEC-001:** Prefer opaque screenshot IDs resolved against active ScreenshotHelper queues. If raw paths remain, validate sender/window/main frame, canonical realpath under exact screenshot roots, regular-file status, image signature and strict byte limit before reading. Preserve main-owned capture-and-return-preview flow.
+2. **SEC-002:** Restrict deletion to queue-owned IDs/entries. Canonicalize parent and use race-resistant operations; test final symlink versus symlinked parent and concurrent replacement.
+3. **IPC-001:** Map actual allowed window/frame for preview, analysis and deletion before adding guards. Locate the parent onDeleteScreenshot owner and all uses of getImagePreview/analyzeImageFile.
+4. **TEST-001:** Add executable filesystem/IPC tests for valid queue entries, arbitrary path rejection, oversized/non-image files, parent/final symlink, replacement race and unauthorized window/frame.
+5. Audit only; no source repairs authorized or applied.
