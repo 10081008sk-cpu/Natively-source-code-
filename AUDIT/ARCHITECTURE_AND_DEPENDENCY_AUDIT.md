@@ -192,3 +192,13 @@ The fetched manifest has 2,925 physical data lines but is not valid seven-column
 
 ### Manifest final parse verification — run 15
 The initial run-15 post-write parse identified nine six-column records, all among the nine rows rewritten for this batch. Those rows were corrected with a seventh notes column. A final full-file parse now confirms 2,925 data rows, seven columns in every row, balanced quoting, and zero malformed rows. Status counts are 65 IN_PROGRESS, 2,860 NOT_STARTED, and 0 AUDITED. The earlier statement that nine malformed rows remained elsewhere is superseded and withdrawn. Inventory-to-tree reconciliation remains open independently of CSV syntax.
+
+
+## 2026-12-20 — Screenshot capture, queue ownership and renderer bridge
+- ScreenshotHelper owns userData/screenshots and userData/extra_screenshots. UUID paths are generated internally; queues cap at five and unlink oldest. Selective captures enter screenshotQueue.
+- Capture IPC and main shortcut capture-and-process create and preview files in main. get-screenshots maps internal queue entries to previews.
+- Shared preload exposes safer main-owned capture APIs and raw getImagePreview(path)/analyzeImageFile(path). All active windows use the same preload; bridge does not constrain caller role.
+- ScreenshotQueue/ScreenshotItem are presentation components; they consume path/preview and delegate deletion by index. Neither directly invokes preview/delete IPC. Parent callback owner remains untraced.
+- getImagePreview reads and base64-encodes the complete file without a visible byte cap or image-type check. delete-screenshot checks lexical userData prefix but not queue membership; clearQueues only removes internally maintained queue entries.
+- Existing tests lack actual symlink/TOCTOU, oversized preview and sender tests; one service test is largely static source assertions. No tests run.
+- Seven already-IN_PROGRESS manifest rows updated with evidence; no statuses changed. Full CSV parser confirms 2,925 data rows and seven fields each.
