@@ -392,3 +392,23 @@ No findings have yet been re-verified under the current tracker protocol. Promot
 - `electron/CropperWindowHelper.ts:106-135` process-wide listeners validate rectangle structure/bounds for confirm but do not compare `event.sender` to the active cropper webContents; cancel ignores sender. Static cross-window interference risk remains; no runtime test.
 
 These are source-level findings. No test, build, typecheck, live exploit, or Windows validation was performed.
+
+
+## Audit run 16 refinement — screenshot caller and queue ownership (2026-12-20)
+
+### SEC-001 — Raw preview path versus main-owned capture
+- `preload.ts:57-60,588-590` exposes `getImagePreview(path)` and `analyzeImageFile(path)`; capture APIs at `preload.ts:45-47,451-480` use main-owned capture. `ipcHandlers.ts:242-248` accepts arbitrary path for preview; ScreenshotHelper performs exists/stat/readFile and returns complete contents as base64. No visible byte limit or image-signature check in the inspected method.
+- `ScreenshotItem.tsx` renders `screenshot.preview` and invokes `onDelete(index)`; `ScreenshotQueue.tsx` passes preview/path/index but has no direct preview/delete IPC. Parent callback and exhaustive renderer call sites remain unresolved. Shared preload exposure is confirmed, but normal UI use of the raw path API is not established.
+- Normal capture handlers create UUID paths in app-owned screenshot directories, obtain preview in main, and return path+preview. `get-screenshots` builds previews from internal queues. This is a positive control and safer existing flow.
+- Impact: compromised/untrusted renderer with shared preload may read a local file; unbounded read/base64 also creates memory pressure. No runtime exploit/read demonstrated.
+
+### SEC-002 — Delete/analysis ownership
+- `delete-screenshot` at `ipcHandlers.ts:203-212` performs lexical userData containment but no membership check against ScreenshotHelper queues. Final-component symlink unlink differs from traversal through symlinked parent; parent symlink and TOCTOU not tested.
+- `analyze-image-file` at `ipcHandlers.ts:389-399` applies lexical containment and passes path to vision processing; it does not invoke canonical `validateImagePath`.
+- Internal `clearQueues` only unlinks paths in the two app-maintained queues; public delete IPC accepts any lexical userData path.
+
+### Test coverage
+- `validateImagePath.test.mjs` checks traversal/common outside paths but not real symlinked parents or TOCTOU.
+- `ImagePathValidation.test.mjs` is largely source-regex inspection; a permissive fallback can count absence of traversal syntax as validation evidence. Not executed.
+- Add executable tests for queue-owned preview, arbitrary path rejection, size/type limits, queue-ID deletion, parent/final symlink, replacement race, analyze canonicalization and sender/frame authorization.
+No runtime exploit, tests, typecheck or build performed.
