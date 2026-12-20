@@ -420,3 +420,8 @@ Use a weighted, auditable denominator, not intuition:
 - Screenshot main-owned capture/preview and queue lifecycle traced. Leaf renderer components consume previews and delegate deletion by index; parent callback and exhaustive caller inventory remain open.
 - SEC-001 unvalidated renderer path-to-read capability and no visible size/type cap; SEC-002 lexical path/symlink gap; IPC-001 incomplete; IPC-002 cropper sender gap remains open.
 - No file marked AUDITED; no source changes or repairs.
+
+
+### Run 16 commit verification
+- Audit-document update commits, in order: manifest `49080068253e788eefd966ad5883cb2bb98e7574`; tracker `3ccb33633747fbf84d8869b362342ed84a0f2d5c`; findings `cc7ac4cb69e10deb61c9d0f04a4dfd317e1fe65a`; architecture `59a3f6d92a70dc92e52b175c143ef6fd668ada7e`; roadmap `01a410a730e8b568038ca63eedcb5ee3dcfa735f`.
+- Post-write branch comparison from run-16 starting HEAD shows exactly five commits ahead and exactly the five authorized AUDIT paths changed. Final branch tip at this verification point is the roadmap update commit above. No source-tree change is present in the comparison.
