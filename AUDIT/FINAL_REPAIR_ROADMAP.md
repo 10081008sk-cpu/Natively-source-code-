@@ -126,3 +126,12 @@ The nine rows flagged by the first post-write parser were the nine rows normaliz
 3. **IPC-001:** Map actual allowed window/frame for preview, analysis and deletion before adding guards. Locate the parent onDeleteScreenshot owner and all uses of getImagePreview/analyzeImageFile.
 4. **TEST-001:** Add executable filesystem/IPC tests for valid queue entries, arbitrary path rejection, oversized/non-image files, parent/final symlink, replacement race and unauthorized window/frame.
 5. Audit only; no source repairs authorized or applied.
+
+## Run 17 refinement — screenshot caller ownership and manifest reconciliation (2026-12-21)
+1. Trace ScreenshotQueue parent and index-to-path deletion callback; map all renderer call sites for preview/analyze/delete/get-screenshots. Do not infer global absence from one component or incomplete code search.
+2. Preserve main-owned capture-and-return-preview as preferred flow. Constrain raw path APIs only after mapping legitimate caller windows and main-frame identities.
+3. Complete screenshot IPC policy: approved queue identity, sender/window/frame, canonical path, regular-file/type/size constraints, symlink/race behavior and queue membership for deletion; add executable tests.
+4. AUD-CSV-001 reopened: fetched manifest shows malformed row serialization and a recorded size mismatch against current tree. Perform lossless standards-compliant parse, compare all path/blob SHA/size/classification/status fields against recursive tree, report duplicates/missing/extra entries, reconcile import report. Do not publish file coverage until resolved.
+5. Compare current tree against initialization tree; classify six-entry delta (3,396 vs 3,390).
+
+No source repairs authorized or applied.
