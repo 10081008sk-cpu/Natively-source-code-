@@ -425,3 +425,21 @@ Use a weighted, auditable denominator, not intuition:
 ### Run 16 commit verification
 - Audit-document update commits, in order: manifest `49080068253e788eefd966ad5883cb2bb98e7574`; tracker `3ccb33633747fbf84d8869b362342ed84a0f2d5c`; findings `cc7ac4cb69e10deb61c9d0f04a4dfd317e1fe65a`; architecture `59a3f6d92a70dc92e52b175c143ef6fd668ada7e`; roadmap `01a410a730e8b568038ca63eedcb5ee3dcfa735f`.
 - Post-write branch comparison from run-16 starting HEAD shows exactly five commits ahead and exactly the five authorized AUDIT paths changed. Final branch tip at this verification point is the roadmap update commit above. No source-tree change is present in the comparison.
+
+### 2026-12-21 — Audit run 17: renderer screenshot call-site refinement
+- Starting branch HEAD verified as 89cfed627c5054c423a691410dbf24f59a5740fa, matching run-16 checkpoint. Branch is 106 commits ahead of baseline d0d77a731fccea099deb88ac973c01ac2cfa437b; comparison lists exactly five AUDIT documents as changed, no application/source/configuration/dependency/test/workflow changes.
+- Re-read all five audit documents and full manifest before inspection.
+- Inspected current NativelyInterface.tsx, ScreenshotQueue.tsx, ScreenshotItem.tsx, App.tsx, preload.ts, ipcHandlers.ts, ScreenshotHelper.ts, main.ts, and two image-path test files.
+- NativelyInterface.tsx:852-875 (handleCodingHelp) invokes captureAndProcessScreenshot and consumes main-returned path/preview; getImagePreview(path) is only fallback when preview is absent. This ordinary path uses main-owned screenshot data, not user-entered arbitrary paths.
+- No direct analyzeImageFile, deleteScreenshot, getScreenshots, ScreenshotQueue, or onDeleteScreenshot occurrence in current NativelyInterface.tsx; App.tsx also has no such reference. Queue parent owner remains untraced. GitHub code search returned zero/incomplete results; not proof of global absence.
+- Preload exposes getImagePreview(path), analyzeImageFile(path), getScreenshots(), deleteScreenshot(path). IPC raw preview remains unvalidated; analysis/deletion use lexical userData checks. ScreenshotHelper reads full file, labels bytes as PNG, and has no visible byte/type bound.
+- Manifest reconciliation blocker reopened: fetched content contains malformed row serialization including an unquoted ScreenshotQueue.tsx record and excessive quote runs. Run-16 global parse-success claim cannot be reproduced. NativelyInterface manifest size 121528 differs from tree size 120672 although blob SHA matches. Do not claim global CSV validity or trust status totals pending standards-compliant parse and path/SHA/size reconciliation. No global rewrite attempted.
+- Current recursive tree is complete/non-truncated with 3,396 entries at tree SHA 5574c9c8799eb522f156b225d4e06e7c29ac2ac8, six more than initial 3,390. Tree delta/import reconciliation outstanding.
+- No tests/build/typecheck/runtime/IPC/symlink/network/native/Windows validation. No application files modified.
+- Next: trace ScreenshotQueue parent/delete callback and all preview/analyze/delete/get-screenshots callers; complete screenshot IPC allowed-window/frame matrix; compare current tree to baseline and reconcile manifest/import report; continue privileged IPC and global navigation/permission review.
+
+## Current status after audit run 17
+- Overall NOT COMPLETE; no completion percentage.
+- NativelyInterface.tsx meaningfully inspected and should be IN_PROGRESS; ordinary screenshot path uses captureAndProcessScreenshot with getImagePreview fallback. App.tsx inspected; queue owner not identified.
+- SEC-001/SEC-002/IPC-001/IPC-002 remain open.
+- Manifest global structural validity and inventory reconciliation BLOCKED pending lossless parser/tree comparison. No files marked AUDITED; no application source changed.
