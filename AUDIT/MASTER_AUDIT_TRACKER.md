@@ -443,3 +443,7 @@ Use a weighted, auditable denominator, not intuition:
 - NativelyInterface.tsx meaningfully inspected and should be IN_PROGRESS; ordinary screenshot path uses captureAndProcessScreenshot with getImagePreview fallback. App.tsx inspected; queue owner not identified.
 - SEC-001/SEC-002/IPC-001/IPC-002 remain open.
 - Manifest global structural validity and inventory reconciliation BLOCKED pending lossless parser/tree comparison. No files marked AUDITED; no application source changed.
+### Run 17 post-write manifest inventory correction
+- During manifest row normalization, a prefix match initially selected the NativelyInterface.tsx primary record and its .broken-backup/.orig siblings. Before final verification, the two sibling records were restored as distinct NOT_STARTED inventory rows with their original paths, sizes and blob SHAs; only the primary NativelyInterface.tsx row remains IN_PROGRESS. The ScreenshotQueue.tsx record was separately normalized as a seven-field CSV row while retaining IN_PROGRESS.
+- This correction prevents duplicate primary-path records and preserves the two backup artifacts as separate not-started inventory items. A global standards-compliant parse and full path/SHA/size reconciliation are still not claimed; malformed historical rows elsewhere remain under investigation.
+- No source files changed.
