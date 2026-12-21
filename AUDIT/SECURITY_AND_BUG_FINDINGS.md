@@ -412,3 +412,9 @@ These are source-level findings. No test, build, typecheck, live exploit, or Win
 - `ImagePathValidation.test.mjs` is largely source-regex inspection; a permissive fallback can count absence of traversal syntax as validation evidence. Not executed.
 - Add executable tests for queue-owned preview, arbitrary path rejection, size/type limits, queue-ID deletion, parent/final symlink, replacement race, analyze canonicalization and sender/frame authorization.
 No runtime exploit, tests, typecheck or build performed.
+
+## Audit run 17 — renderer screenshot caller refinement (2026-12-21)
+- NativelyInterface.tsx:852-875 (handleCodingHelp) calls captureAndProcessScreenshot and consumes its returned path/preview; getImagePreview(path) is fallback only when returned preview is absent. This ordinary call uses a path returned by main.
+- No direct analyzeImageFile, deleteScreenshot, getScreenshots, ScreenshotQueue, or onDeleteScreenshot references in NativelyInterface.tsx; App.tsx also has no screenshot queue reference. Global absence is not established; parent callback remains unresolved.
+- Raw path APIs remain exposed in shared preload. get-image-preview passes path to ScreenshotHelper; analyze/delete handlers apply lexical userData checks. ScreenshotHelper reads the full file and returns PNG-labelled data without visible byte/signature validation.
+- SEC-001/SEC-002 remain open. No runtime exploit or test performed.
