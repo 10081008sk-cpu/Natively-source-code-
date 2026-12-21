@@ -202,3 +202,9 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 - getImagePreview reads and base64-encodes the complete file without a visible byte cap or image-type check. delete-screenshot checks lexical userData prefix but not queue membership; clearQueues only removes internally maintained queue entries.
 - Existing tests lack actual symlink/TOCTOU, oversized preview and sender tests; one service test is largely static source assertions. No tests run.
 - Seven already-IN_PROGRESS manifest rows updated with evidence; no statuses changed. Full CSV parser confirms 2,925 data rows and seven fields each.
+
+## Audit run 17 — screenshot renderer flow and inventory reconciliation (2026-12-21)
+- Recursive tree at branch tree SHA 5574c9c8799eb522f156b225d4e06e7c29ac2ac8 is complete/non-truncated and contains 3,396 entries, six more than initialization count 3,390. Tree-to-tree comparison and classification of the six entries are outstanding.
+- NativelyInterface.tsx is a current caller of captureAndProcessScreenshot; raw getImagePreview is fallback only. No direct analyze/delete/getScreenshots/ScreenshotQueue references in that component; repository-wide absence is not established.
+- Fetched manifest contains malformed serialization in inspected rows despite prior run-16 parse-success claim. NativelyInterface manifest size 121528 vs tree 120672 while SHA matches. Full syntax/path/SHA/size reconciliation reopened; do not rely on status totals until independently parsed.
+- No test/build/typecheck/runtime validation was run.
