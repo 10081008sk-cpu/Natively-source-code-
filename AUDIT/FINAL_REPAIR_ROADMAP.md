@@ -135,3 +135,10 @@ The nine rows flagged by the first post-write parser were the nine rows normaliz
 5. Compare current tree against initialization tree; classify six-entry delta (3,396 vs 3,390).
 
 No source repairs authorized or applied.
+
+## Run 18 refinement — screenshot queue parent and inventory reconciliation (2026-12-22)
+1. **SEC-001 reachability:** retain the raw getImagePreview(path) concern, but distinguish ordinary use: NativelyInterface calls it only as fallback for a main-generated capture path. The Queue page's ScreenshotQueue import is not rendered; its handleDeleteScreenshot function is defined but not wired. Continue all-renderer caller/window mapping before assigning exploitability beyond the shared-preload capability.
+2. **SEC-002 / IPC-001:** getImagePreview, analyzeImageFile, deleteScreenshot and getScreenshots remain exposed through shared preload. The inspected IPC handlers lack sender/frame checks; analysis/deletion use lexical userData checks. Complete actual caller-to-window matrix and executable symlink/TOCTOU tests.
+3. **AUD-CSV-001:** current manifest parsed as 2,925 seven-column records with no duplicates or syntax errors. All manifest paths and blob SHAs match the current tree. Corrected Cropper.tsx size from 12,612 to Git tree's 12,626 bytes. Five additional tree blobs are exactly the five audit documents and are intentionally not manifest records. This closes current tracked tree/manifest path+SHA+size reconciliation and source-root extracted count reconciliation; do not confuse it with source-file audit completion.
+4. **Artifact gate:** import report's 337 skipped entries reconcile as 335 generated/dependency, one possible-secret .env (not opened), and one 130,672,026-byte Sherpa decoder. Verify model provenance and release packaging separately; it remains a release blocker.
+5. Resume with active route/mount tracing for Queue.tsx, exhaustive renderer API caller mapping, then privileged IPC matrix for credentials/licensing/code execution/RAG/audio/window control. No source repair authorized.
