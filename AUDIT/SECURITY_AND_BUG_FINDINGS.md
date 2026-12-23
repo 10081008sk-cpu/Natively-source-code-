@@ -426,3 +426,24 @@ No runtime exploit, tests, typecheck or build performed.
 - **IPC exposure remains:** preload exposes getScreenshots/deleteScreenshot at 456-459 and getImagePreview/analyzeImageFile at 588-590. IPC handlers at 203-248 and 389-399 do not validate event.sender/main-frame identity. get-image-preview forwards a caller path to ScreenshotHelper; analyze/delete apply lexical userData checks. ScreenshotHelper's getImagePreview reads the full file and labels it image/png without visible size/signature validation.
 - **Severity/reachability refinement:** SEC-001 remains a local-file read capability available to renderer contexts sharing preload, but normal NativelyInterface call supplies a main-generated screenshot path. The Queue page's deletion function is presently not connected to its imported queue component. Exploitability depends on another caller or compromised renderer; no runtime reproduction was performed.
 - **No tests executed.** Existing screenshot tests remain inspected-only; symlink, oversized file, unauthorized sender and queue-membership behavior are untested.
+
+
+## Run 19 evidence refinement — renderer reachability and IPC denominator (2026-12-23)
+
+### SEC-001 — Reachability refinement (not a new finding)
+- Current branch: `05df69b68f6d67dfb5caba43e3a464eb856bbe14` at run start.
+- `src/App.tsx:29-43,475-535` selects Cropper/Settings/ModelSelector/Overlay/Launcher roots; it does not import or render `src/_pages/Queue.tsx`.
+- Full `src/components/Launcher.tsx` (1,208 lines) contains no Queue/ScreenshotQueue reference and no screenshot path API calls.
+- `src/components/NativelyInterface.tsx:859` calls `getImagePreview(path)` only as a fallback when the main-owned capture result lacks a preview; the path is returned by `captureAndProcessScreenshot()` in the inspected caller.
+- `src/_pages/Queue.tsx:52,79` contains getScreenshots/deleteScreenshot calls, but the page is not mounted by inspected App/Launcher roots; its ScreenshotQueue import is unused and deletion callback is not wired. This narrows practical reachability for that page but does not remove the shared-preload capability.
+- No analyzeImageFile caller found in the inspected App, Launcher, NativelyInterface, Queue, ScreenshotQueue or ScreenshotItem files. Global caller absence is unproven because branch-capable code search is unavailable.
+
+### IPC-001 — Handler inventory denominator verified
+- `electron/ipcHandlers.ts:34-37`: safeHandle only removes and registers handlers; no shared sender/frame policy.
+- Full current file has 4,702 lines and exactly 269 safeHandle registrations. The per-handler authorization matrix is not complete.
+- `electron/CropperWindowHelper.ts:106-135`: cropper-confirmed validates rectangle structure/bounds but does not verify event.sender; cropper-cancelled ignores sender and cancels the current selection.
+
+### LEAD-001 — Licensing policy distinction
+- `electron/ipcHandlers.ts:48-50,97-114`: helper is always true and license handlers report an unlocked build/no-op activation/deactivation. This is verified behavior, but whether it is a defect depends on the intended distribution policy. Keep policy classification unresolved; do not infer premium bypass from this behavior alone.
+
+No runtime exploit, cross-window spoof, build or tests were run. These are source-level findings only.
