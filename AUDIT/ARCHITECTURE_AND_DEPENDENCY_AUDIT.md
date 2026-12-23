@@ -216,3 +216,17 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 - Shared preload still exposes raw-path getImagePreview/analyzeImageFile/deleteScreenshot methods; inspected IPC handlers do not bind sender/frame. The main-owned capture path returns path+preview and is the safer ordinary flow.
 - Tree/manifest/import inventory reconciliation: baseline tree 3,390 entries vs current 3,396; all six additions are the AUDIT directory and five audit documents. Current tree has 2,930 blobs; manifest has 2,925 records. All manifest paths exist, all blob SHAs match, and the five unmanifested blobs are exactly the five AUDIT files. One manifest size was stale for Cropper.tsx (12,612 vs tree 12,626) and corrected. Import report 2,922 extracted equals current source-root blob count; 337 skipped entries are 335 generated/dependency, one possible-secret .env (not opened), and one 130,672,026-byte Sherpa decoder model. Model inclusion/provenance remains open.
 - No tests/build/typecheck/runtime security tests/native/Windows validation. No application files changed.
+
+
+## Run 19 architecture trace — active renderer roots and screenshot APIs (2026-12-23)
+- Current branch at run start: `05df69b68f6d67dfb5caba43e3a464eb856bbe14`.
+- `src/App.tsx:29-43` identifies window roles from query parameters and early-returns Cropper, Settings and ModelSelector; overlay/default renders NativelyInterface; launcher branch renders Launcher (approximately lines 475-535). No router or Queue import is present in App.tsx.
+- Complete `src/components/Launcher.tsx` inspection found no Queue/ScreenshotQueue import, route, dynamic import, or screenshot API calls. The Queue page is not mounted through the inspected App/Launcher component graph. Repository-wide reachability remains open because GitHub code search indexes only the default branch and the connector has no recursive tree search action.
+- Screenshot API flow currently established: NativelyInterface fallback → preload.getImagePreview → get-image-preview IPC → AppState/ScreenshotHelper; main-owned captureAndProcessScreenshot returns path+preview. Queue.tsx uses getScreenshots/deleteScreenshot but is not mounted in the inspected root. ScreenshotQueue and ScreenshotItem form a valid leaf component chain but have no established active parent.
+- Preload API at `electron/preload.ts:454-459,588-590` exposes getScreenshots/deleteScreenshot/getImagePreview/analyzeImageFile; the same shared preload is configured for multiple BrowserWindow roles (previously documented in WindowHelper/SettingsWindowHelper/ModelSelectorWindowHelper). Role-scoped API separation is not present in this inspected preload surface.
+- IPC handler registration count independently verified: exactly 269 safeHandle registrations in `electron/ipcHandlers.ts` (4,702 lines). `safeHandle` at 34-37 is registration-only. Full channel-to-window/frame policy matrix remains incomplete.
+- Licensing: `isProOrTrialActive` at 48-50 returns true; license IPC handlers at 97-114 return force-unlocked/no-op results. This is behavior, not yet a defect classification; source distribution policy must be confirmed.
+
+### Open evidence limitations
+- Branch-specific whole-repository code search/tree enumeration unavailable through current GitHub connector; default-branch code search cannot prove current branch caller absence.
+- No executable tests, typecheck, production build, runtime IPC tests, symlink tests, or Windows validation performed.
