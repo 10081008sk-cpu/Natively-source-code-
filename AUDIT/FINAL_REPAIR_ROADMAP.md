@@ -150,3 +150,11 @@ No source repairs authorized or applied.
 3. **IPC-001:** 269 safeHandle registrations confirmed in current ipcHandlers.ts. Build and retain per-channel allowed window/frame, caller, payload validation, data/side-effect, and test columns. safeHandle is registration-only. Include direct ipcMain.on listeners and outbound event channels; do not equate registration count with complete IPC coverage.
 4. **LEAD-001 licensing:** force-unlocked behavior is explicit in current source. Determine intended source-build distribution policy before classifying as a defect or proposing entitlement enforcement.
 5. No repairs authorized or applied. Runtime tests, typecheck/build, live cross-window spoof tests and Windows validation remain open.
+
+
+## Run 20 repair-roadmap refinement — credential and STT contracts
+1. STT-003/STT-005/STT-006/STT-007: resolve custom STT as one complete contract across StoredCredentials, getters/setters, preload types/API, IPC payload validation, main factory, RestSTT provider config, endpoint/auth/header/payload/response extraction, UI callers and tests. Current source lacks the required credential schema/accessors and RestSTT custom provider configuration; main reads but does not pass the endpoint. Do not patch only one layer.
+2. IPC-001: add credentials, STT config, provider save/delete/switch and model-fetch channels to the per-window/frame authorization matrix. safeHandle provides no shared sender/frame authorization. Map legitimate settings/launcher callers before proposing role restrictions.
+3. Credential privacy: preserve masked-key responses. Verify whether the renderer needs the raw Google service-account path returned by get-stored-credentials; minimize or replace it with a presence/status value if not needed.
+4. Provider persistence validation: make save-curl-provider payload validation consistent with save-custom-provider, then validate again at the execution sink. Preserve intentional local/self-hosted endpoints while defining explicit redirect and per-hop destination policy.
+5. No source changes authorized or applied. Typecheck, executable IPC tests, runtime spoof tests and network tests remain required.
