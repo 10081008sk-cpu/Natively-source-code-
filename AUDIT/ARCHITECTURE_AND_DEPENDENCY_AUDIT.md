@@ -230,3 +230,13 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 ### Open evidence limitations
 - Branch-specific whole-repository code search/tree enumeration unavailable through current GitHub connector; default-branch code search cannot prove current branch caller absence.
 - No executable tests, typecheck, production build, runtime IPC tests, symlink tests, or Windows validation performed.
+
+
+## 2026-12-24 — Run 20: credential and STT provider architecture
+- Current branch resolved to checkpoint 8e7c5a74ba4d370cad9998d05b353f7351fa01c6; compare reports identical, no intervening commits.
+- CredentialsManager stores typed provider state in StoredCredentials; the declared STT union excludes custom-stt and there is no custom STT schema/accessor implementation in inspected class lines 1-520. IPC currently assumes such accessors exist. This is a cross-layer schema/API mismatch.
+- Main STT factory reads custom endpoint/model/key but RestSTT constructor accepts only provider/key/model/region. RestSTT provider union/config map lacks custom-stt and uses fixed endpoint definitions. Endpoint is not propagated. Custom STT path is not operationally coherent in this source snapshot.
+- Preload STT bridge also omits custom-stt from setSttProvider type and has no setCustomSttConfig bridge in lines 705-770.
+- Credentials IPC masks key values, which is a positive control. The Google service-account path is returned in the same response; its renderer consumer and necessity remain unverified.
+- Custom provider persistence is asymmetric: save-custom-provider has basic payload shape and placeholder checks; save-curl-provider lacks equivalent visible validation. Both are privileged persistence and later execution paths; trace renderer callers and downstream command construction before concluding exploitability.
+- No execution/typecheck/tests/build or network probe; findings are source-only.
