@@ -447,3 +447,18 @@ No runtime exploit, tests, typecheck or build performed.
 - `electron/ipcHandlers.ts:48-50,97-114`: helper is always true and license handlers report an unlocked build/no-op activation/deactivation. This is verified behavior, but whether it is a defect depends on the intended distribution policy. Keep policy classification unresolved; do not infer premium bypass from this behavior alone.
 
 No runtime exploit, cross-window spoof, build or tests were run. These are source-level findings only.
+
+
+## Audit run 20 — credential, custom STT and provider IPC trace (2026-12-24)
+
+### Confirmed cross-layer STT contract gaps
+- electron/services/CredentialsManager.ts:25-58,119-128,274-278: persisted STT provider union/getter/setter exclude custom-stt; no custom STT schema fields or accessors exist in the inspected full class (lines 1-520).
+- electron/ipcHandlers.ts:1540-1625,1719-1757: credential response reads custom STT fields; set-stt-provider and set-custom-stt-config invoke missing custom accessors. Treat as one cross-layer contract defect, not independent duplicate findings.
+- electron/preload.ts:705-770: exposed setSttProvider type excludes custom-stt; no setCustomSttConfig API appears in the inspected STT bridge section.
+- electron/main.ts:1182-1205 reads custom endpoint/model/key but passes only provider, key, model and region to RestSTT. electron/audio/RestSTT.ts:19-33,147-156 excludes custom-stt from its provider union/config map and constructor indexes that map. The custom endpoint is not injected into RestSTT. Static contract failure confirmed; runtime/typecheck not run.
+
+### IPC / credential controls and gaps
+- Positive control: get-stored-credentials returns presence flags and masked key previews, not raw API key values (ipcHandlers.ts:1540-1625). It does return a local Google service-account path; renderer need and exposure are not yet established.
+- save-custom-provider validates object shape and requires {{TEXT}} (ipcHandlers.ts:1460-1495). save-curl-provider persists its argument without equivalent visible shape validation (1540-1554). Trace callers and execution sinks before severity assignment.
+- Shared safeHandle remains registration-only (ipcHandlers.ts:34-37); no common sender/frame check is applied to these handlers. Per-channel policy remains open.
+- No tests, typecheck, build, runtime spoofing or network probe performed. No source repair applied.
