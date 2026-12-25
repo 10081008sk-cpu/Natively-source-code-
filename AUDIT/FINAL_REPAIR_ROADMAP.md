@@ -158,3 +158,20 @@ No source repairs authorized or applied.
 3. Credential privacy: preserve masked-key responses. Verify whether the renderer needs the raw Google service-account path returned by get-stored-credentials; minimize or replace it with a presence/status value if not needed.
 4. Provider persistence validation: make save-curl-provider payload validation consistent with save-custom-provider, then validate again at the execution sink. Preserve intentional local/self-hosted endpoints while defining explicit redirect and per-hop destination policy.
 5. No source changes authorized or applied. Typecheck, executable IPC tests, runtime spoof tests and network tests remain required.
+
+
+## Run 21 repair-roadmap refinement — credentials, trial and code execution (2026-12-25)
+
+24. **CRED-001 — Propagate credential persistence failures to UI.** Make safeStorage-unavailable and write/encrypt/rename failures distinguishable from durable success. Do not add plaintext fallback. UI should retain the entered value/show a persistence warning instead of clearing it on non-durable success. Tests: safeStorage unavailable, encrypt/write/rename failure, restart persistence, successful encrypted round-trip.
+
+25. **CRED-002 — Protect execution-engine secrets at rest.** Move Judge0/custom authToken and secret-bearing headers out of plaintext settings.json into safeStorage-backed or OS-protected secret storage; keep only non-secret engine metadata in settings.json. First resolve the missing active preload bridge and all legitimate callers. Tests: disk inspection, encrypted round-trip, rotation/deletion and migration/cleanup of any existing plaintext values.
+
+26. **EXEC-001 — Restore a complete execution-engine feature contract.** Add typed active preload/electron.d.ts APIs or explicitly remove disconnected UI/handlers after product decision; validate payloads and sender/frame at IPC; pass stored config into live CodeExecutor factory; ensure testConnection uses intended auth headers. Acceptance: settings load/save/test works and live interview uses configured enabled engine; integration tests for Judge0/custom endpoint.
+
+27. **NET-004 — Apply destination policy at every custom-provider sink.** Centralize guard/transport so executeCustomProvider, streamWithCustom and chatWithCurl share scheme, hostname/IP, DNS-rebinding, IPv6, redirect-hop and auth-header policy. Preserve explicitly user-approved localhost/LAN endpoints. Tests: public HTTPS, approved local, private unapproved, IPv6, numeric/IPv4-mapped forms, DNS rebinding and redirects to loopback/link-local/private.
+
+28. **TRIAL-001 — Scope trial polling to one authoritative window/service.** Keep the timer in launcher/main-owned state and broadcast safe status as needed. Make expiry wipe idempotent and invoked once. Tests: multi-window mount, poll count, expiry, unmount cleanup, no duplicate destructive IPC.
+
+29. **Trial status projection — allowlist response fields.** Confirm server API contract, project only required status/usage/expiry fields before returning to renderer, and add status token-redaction tests. No leak is currently confirmed.
+
+No repair authorized or applied. These are recommendations pending audit closure and explicit repair authorization.
