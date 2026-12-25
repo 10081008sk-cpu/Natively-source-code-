@@ -462,3 +462,33 @@ No runtime exploit, cross-window spoof, build or tests were run. These are sourc
 - save-custom-provider validates object shape and requires {{TEXT}} (ipcHandlers.ts:1460-1495). save-curl-provider persists its argument without equivalent visible shape validation (1540-1554). Trace callers and execution sinks before severity assignment.
 - Shared safeHandle remains registration-only (ipcHandlers.ts:34-37); no common sender/frame check is applied to these handlers. Per-channel policy remains open.
 - No tests, typecheck, build, runtime spoofing or network probe performed. No source repair applied.
+
+
+## Audit run 21 — credentials, trial and execution-engine evidence (2026-12-25)
+
+### CRED-001 — Credential persistence can fail while IPC reports success (conditional)
+- **Evidence:** `CredentialsManager.ts:545-560` returns after warning if safeStorage encryption is unavailable and catches encryption/write/rename errors without propagating them. Setter methods call this void method. `ipcHandlers.ts:1004-1023` calls `setGeminiApiKey()` then returns `success:true`; `AIProvidersSettings.tsx:340-390` clears the input and marks the key saved on success.
+- **Impact:** the process can retain the key in memory while no durable encrypted file exists; it may be lost on restart despite success UI. Conditional on safeStorage unavailable or persistence error. Source behavior confirmed; no fault injection. Severity Medium reliability/data-loss, conditional.
+
+### CRED-002 — Execution-engine auth tokens are included in plaintext settings persistence (conditional reachability)
+- **Evidence:** `SettingsManager.ts:30-38` includes Judge0/custom-engine `authToken` and custom `headers`; line 94 sets `userData/settings.json`; lines 180-185 serialize the full settings object to disk without safeStorage. `ipcHandlers.ts:2501-2520` copies authToken/headers into `executionEngines`; `CodeExecutor.ts:97-108,145-153` sends them as outbound auth headers.
+- **Reachability qualification:** active `preload.ts` and `src/types/electron.d.ts` do not expose get/set execution-engine methods. The handler/schema can persist plaintext secrets if invoked, but normal active renderer invocation is not established. Do not classify as actively exploitable disclosure until a legitimate caller or legacy persisted config is confirmed. Severity Medium conditional at-rest exposure.
+
+### EXEC-001 — Code execution engine settings are disconnected from active bridge/runtime
+- **Evidence:** `SettingsOverlay.tsx:11,1607` mounts `ExecutionEnginesSettings`; `ExecutionEnginesSettings.tsx:26-40,49-65` calls `getExecutionEngines`, `setExecutionEngines`, and `testExecutionEngine`. Full active `preload.ts` and `src/types/electron.d.ts` have no corresponding methods. IPC handlers exist at `ipcHandlers.ts:2490-2538`.
+- The live-interview `execute-code` handler at `ipcHandlers.ts:4557-4560` constructs `new CodeExecutor()` without loading `SettingsManager.executionEngines`; `CodeExecutor.ts:51-108` defaults to local Judge0 and only uses custom engines when constructor config is supplied.
+- **Impact:** settings component cannot load/save/test via the active preload and the inspected live execution path ignores stored custom engine configuration. Confirmed static integration gap; no runtime/typecheck/build.
+
+### NET-004 — Custom provider URL validation bypass
+- **Evidence:** `LLMHelper.ts:1930-1982` `chatWithCurl` calls `validateUrlForSsrf`; `2076-2135` `executeCustomProvider` and `3863-3925` `streamWithCustom` call fetch without that guard. Callers at `1411-1418,1683-1689,2416-2434,2923-2938` reach those paths.
+- `curlUtils.ts:162-235` checks literal hostname forms only; no DNS resolution/pinning or redirect-hop validation was observed. This is an enforcement inconsistency, not proof of exploit. Custom provider trust semantics and intentional localhost/LAN support must be resolved. Severity Medium conditional.
+
+### TRIAL-001 — Duplicate trial status polling per renderer window
+- **Evidence:** `App.tsx:234-270` creates a 30-second status poll without a window-role guard; trial UI renders only in launcher/default contexts at `688-734`; interval cleanup is at `341-347`.
+- **Impact:** Settings, Overlay and Model Selector windows can also poll and issue expiry wipe calls while open. Low severity; no runtime measurement.
+
+### Trial response projection review — unresolved, not a confirmed leak
+- `trial:start` strips `trial_token` at `ipcHandlers.ts:1255-1256`; `trial:get-local` returns presence/timestamps at `1287-1301`; `trial:status` returns server JSON unchanged at `1264-1284`.
+- `TrialIpcRedaction.test.mjs` covers start/local only. Server response schema not inspected; no token disclosure is claimed. Review with API contract and add allowlisted projection/test.
+
+Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ipcHandlers.ts:1328-1441` perform privileged profile deletion and trial/license cleanup without a sender/frame check in their handler bodies; include in IPC-001.
