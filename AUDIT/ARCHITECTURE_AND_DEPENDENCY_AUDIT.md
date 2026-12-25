@@ -240,3 +240,17 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 - Credentials IPC masks key values, which is a positive control. The Google service-account path is returned in the same response; its renderer consumer and necessity remain unverified.
 - Custom provider persistence is asymmetric: save-custom-provider has basic payload shape and placeholder checks; save-curl-provider lacks equivalent visible validation. Both are privileged persistence and later execution paths; trace renderer callers and downstream command construction before concluding exploitability.
 - No execution/typecheck/tests/build or network probe; findings are source-only.
+
+
+## 2026-12-25 — Run 21: credential storage, trial lifecycle and execution-engine integration
+- Encrypted credential store: `CredentialsManager.ts:545-616` uses safeStorage for `credentials.enc`, avoids plaintext fallback and removes legacy plaintext files. Main initializes it before helper credential loading and calls scrubMemory on before-quit. Save failures are swallowed while representative IPC setter returns success; see CRED-001.
+- Separate `SettingsManager` persists `settings.json` as plaintext JSON. Its schema includes execution-engine authToken and custom headers. The registered set handler stores these values and CodeExecutor uses them in outbound auth headers. However, active preload lacks get/set/test execution-engine methods; storage reachability is conditional pending other callers. See CRED-002 / EXEC-001.
+- Execution-engine feature: SettingsOverlay mounts ExecutionEnginesSettings, but component API calls are absent from active preload and electron.d.ts. IPC endpoints exist. Live-interview execute-code creates CodeExecutor with no stored engine config, so inspected execution path defaults to local Judge0 and ignores custom engine configuration. Static integration gap; tests/build not run.
+- Custom provider networking: chatWithCurl calls validateUrlForSsrf; executeCustomProvider and streamWithCustom do not. The helper checks literal URL/hostname forms and does not resolve/pin DNS or validate redirects. Preserve user-approved local endpoints as explicit policy but enforce destination policy at every actual sink. See NET-004.
+- Trial lifecycle: trial token is stored in encrypted CredentialsManager; start response strips trial_token and local status returns presence/timestamps. Live trial status returns server JSON unchanged and lacks test coverage. App.tsx polling effect is not role-gated, so each non-cropper App renderer may poll every 30 seconds although trial UI is launcher/default-only. See TRIAL-001 and open response-projection review.
+- License settings UI reads license details and offers activation/deactivation, while current IPC returns force-unlocked/no-op results. Intended distribution policy still required before classifying behavior as a defect.
+- No tests/build/typecheck/runtime validation executed.
+
+### Run 21 branch inventory
+- Recursive Git tree retrieved from the branch HEAD tree object: 3,396 entries, `truncated=false`. This is branch-specific path inventory; it does not substitute for content-wide source search.
+- Compare from run-19 checkpoint to run-20 final checkpoint contains only the five authorized AUDIT document changes; inspected source blobs match current branch tree SHAs.
