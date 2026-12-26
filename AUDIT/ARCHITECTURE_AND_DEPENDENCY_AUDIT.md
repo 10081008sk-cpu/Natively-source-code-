@@ -254,3 +254,13 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 ### Run 21 branch inventory
 - Recursive Git tree retrieved from the branch HEAD tree object: 3,396 entries, `truncated=false`. This is branch-specific path inventory; it does not substitute for content-wide source search.
 - Compare from run-19 checkpoint to run-20 final checkpoint contains only the five authorized AUDIT document changes; inspected source blobs match current branch tree SHAs.
+
+
+## Execution-engine architecture re-verification — run 22 (2026-12-26)
+- Active settings path: SettingsOverlay.tsx:1607 mounts ExecutionEnginesSettings; the component calls optional getExecutionEngines/setExecutionEngines/testExecutionEngine methods (ExecutionEnginesSettings.tsx:26-65). These are absent from the full active electron/preload.ts and src/types/electron.d.ts. Main handlers exist at ipcHandlers.ts:2490-2538. Missing methods resolve as undefined; UI state changes do not persist through this bridge.
+- Live execute path: ipcHandlers.ts:4557-4566 registers live-interview:execute-code and constructs CodeExecutor with no config. The full active preload contains no method/channel for this handler. CodeExecutor.ts:51-108 therefore uses defaults: Judge0 at localhost:2358 and empty custom-engine list. execute() only selects enabled custom engines passed into the constructor; otherwise it attempts Judge0 and then local fallback.
+- CodeExecutor.ts:126 has a numeric exit-code normalization precedence defect: numeric 1 maps to 0 and numeric 0 maps to 1 in the custom response path. The custom adapter path is latent until custom-engine configuration is wired.
+- Local fallback at CodeExecutor.ts:160-180 uses vm.runInContext for JavaScript and execSync for Python. No OS/container isolation was established. Treat this as a conditional trust-boundary risk, not proof of exploitability.
+- SettingsManager.ts:30-38,94,180-185 includes auth tokens and arbitrary custom headers in plaintext userData/settings.json. This is distinct from CredentialsManager's safeStorage-backed store. Reachability remains conditional because the active execution-engine bridge is absent.
+- Full-file inspection found only two CodeExecutor instantiations in ipcHandlers.ts: the test handler and live execution handler. GitHub code search returned no additional matches, but index availability is insufficient to establish repository-wide absence. Obtain branch-capable checkout/search before closing caller inventory.
+- No execution-engine tests, typecheck, build, runtime invocation, endpoint request or sandbox test was run.
