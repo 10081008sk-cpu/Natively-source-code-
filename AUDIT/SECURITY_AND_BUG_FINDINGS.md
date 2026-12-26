@@ -492,3 +492,30 @@ No runtime exploit, cross-window spoof, build or tests were run. These are sourc
 - `TrialIpcRedaction.test.mjs` covers start/local only. Server response schema not inspected; no token disclosure is claimed. Review with API contract and add allowlisted projection/test.
 
 Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ipcHandlers.ts:1328-1441` perform privileged profile deletion and trial/license cleanup without a sender/frame check in their handler bodies; include in IPC-001.
+
+
+## Findings refined during audit run 22 — execution-engine bridge and adapter
+
+### EXEC-001 — Execution-engine UI and IPC bridge are disconnected (re-verified)
+- Status: VERIFIED_STATIC_INTEGRATION_GAP; severity Medium; confidence High.
+- Evidence: SettingsOverlay.tsx:1607 mounts ExecutionEnginesSettings; ExecutionEnginesSettings.tsx:26-40,49-65 calls getExecutionEngines, setExecutionEngines and testExecutionEngine through optional window.electronAPI methods. Full electron/preload.ts and src/types/electron.d.ts contain none of these methods. Main IPC registrations exist at ipcHandlers.ts:2490-2538. Optional chaining means missing calls resolve as undefined; load silently retains defaults and save does not persist.
+- Separate runtime path: full active preload contains no live-interview:execute-code API. ipcHandlers.ts:4557-4566 constructs new CodeExecutor() without persisted settings. CodeExecutor.ts:51-108 therefore defaults to localhost Judge0 and an empty custom-engine list. No repository-wide caller absence is claimed because code search returned no results and the index is incomplete.
+- Impact: settings load/save/test cannot reach the registered handlers through the inspected active bridge, and the inspected live execution handler does not receive saved custom-engine configuration. No runtime/build/typecheck was run.
+
+### EXEC-002 — Custom execution-engine exit-code mapping reverses numeric success/failure
+- Status: VERIFIED_STATIC_DEFECT; severity Medium for custom-engine consumers; confidence High in expression semantics, conditional reachability.
+- Evidence: electron/live-interview/CodeExecutor.ts:126 uses result.exitCode ?? result.exit_code ?? result.status === 'success' ? 0 : 1.
+- Behavior: nullish coalescing binds more tightly than the conditional operator. Numeric exitCode 1 is truthy and maps to 0; numeric exitCode 0 is falsy and maps to 1. The textual status fallback is reached only when both numeric fields are nullish.
+- Reachability: custom dispatch requires enabled engines supplied to the executor. The live handler currently constructs the executor without config and the active preload exposes no execution API. No runtime test was run.
+- Recommendation: preserve numeric exit codes directly and derive 0/1 from textual status only when numeric fields are absent. Test zero, nonzero, absent and status-only payloads.
+
+### EXEC-003 — Local execution fallback is an unresolved isolation boundary, not a confirmed exploit
+- Evidence: CodeExecutor.ts:85-90 falls back after Judge0 failure; CodeExecutor.ts:160-180 runs JavaScript in vm.runInContext and Python through execSync.
+- Assessment: supplied source executes locally with application-user privileges; Node vm is not a security boundary and Python is launched through a shell command string. This may be intentional functionality, but this run did not establish caller provenance, opt-in policy or OS/container isolation. The active preload lacks the live-interview:execute-code bridge, so renderer reachability was not confirmed. Keep as a conditional high-impact design risk, not a demonstrated vulnerability.
+- Required verification: identify all code suppliers/callers, whether remote failure silently triggers local execution, and whether local execution is opt-in. Require OS-level isolation and resource/network/filesystem restrictions if retained.
+
+### CRED-002 — Plaintext execution-engine credentials (reachability qualification retained)
+- Re-verified SettingsManager.ts:30-38,94,180-185 and ipcHandlers.ts:2501-2520: authToken and custom headers are serialized in plaintext settings.json. Active renderer bridge lacks get/set/test methods, so ordinary UI reachability is not established; legacy settings may still contain values. Keep conditional at-rest exposure, not confirmed disclosure.
+
+### Negative/false-lead correction
+- test-execution-engine does not ignore the supplied base URL: it constructs CodeExecutor with that URL as judge0.baseUrl, and testConnection() defaults to the instance's _judge0BaseUrl. No finding is recorded for that behavior.
