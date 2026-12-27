@@ -566,3 +566,11 @@ Use a weighted, auditable denominator, not intuition:
 - Manifest: 75 IN_PROGRESS, 2,850 NOT_STARTED, 0 AUDITED (2,925 records). These are statuses, not a completion percentage.
 - CRED-003 is a low-impact verified renderer data-minimization issue; Google service-account selection-to-GoogleSTT flow is traced, but global renderer callers/removal paths remain unresolved.
 - Category gates remain open. No source repairs authorized or applied.
+
+
+
+### Run 23 post-write verification
+- Re-fetched all five audit documents from `source-audit-NativelyTrial-1` after the updates. All five are present and readable.
+- Compared starting checkpoint `e7971b558102e5280bc28762306a9ea01b5ad2de` to post-update branch HEAD `11bc9320ec5544fed7370fb498acba8038d57d9d`: exactly five commits ahead, zero behind; the compare API reports exactly the five authorized `AUDIT/` paths and no other changed files.
+- Re-parsed the updated manifest: 2,925 data records, seven columns each, zero malformed rows; 75 IN_PROGRESS, 2,850 NOT_STARTED, 0 AUDITED. Eight evidence fields were extended; statuses and all path/size/blob SHA/classification/notes values remained unchanged.
+- Next run must verify branch HEAD against `11bc9320ec5544fed7370fb498acba8038d57d9d` before resuming the branch-wide Google service-account selector/path/clearAll caller inventory blocker.
