@@ -519,3 +519,21 @@ Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ip
 
 ### Negative/false-lead correction
 - test-execution-engine does not ignore the supplied base URL: it constructs CodeExecutor with that URL as judge0.baseUrl, and testConnection() defaults to the instance's _judge0BaseUrl. No finding is recorded for that behavior.
+
+
+
+## Findings verified during audit run 23 — Google service-account path lifecycle
+
+### CRED-003 — Absolute Google service-account path unnecessarily disclosed to renderer
+- **Status:** VERIFIED_LOW_IMPACT_INFORMATION_DISCLOSURE; **severity:** Low; **confidence:** High for the response shape and inspected consumer.
+- **Source snapshot:** `e7971b558102e5280bc28762306a9ea01b5ad2de` (branch `source-audit-NativelyTrial-1`).
+- **Evidence:** `electron/ipcHandlers.ts:1589-1613` returns `googleServiceAccountPath: creds.googleServiceAccountPath || null` from get-stored-credentials. The shared `electron/preload.ts:77,687` exposes getStoredCredentials to renderer code. `src/components/SettingsOverlay.tsx:402,461-464` copies this absolute path into renderer state, but the inspected consumer at approximately line 1435 uses only truthiness to show a “Saved” badge; it does not render or otherwise use the path. The safeHandle wrapper at `ipcHandlers.ts:33-37` is registration-only and does not impose a sender/frame policy.
+- **Impact/qualification:** the value can disclose the local account name and directory layout to renderer code. It is not the Google service-account JSON, private key, or token. Abuse requires a compromised or otherwise untrusted renderer that can call the shared preload API. No standalone remote exploit is established.
+- **Recommended direction:** return a boolean such as `hasGoogleServiceAccount` or a minimal status value rather than the absolute path; retain the path only in the main process. Apply a channel-specific sender/main-frame policy after legitimate window callers are mapped. Add a contract test asserting the raw path is absent from renderer-facing responses.
+
+### Google service-account lifecycle — verified flow and unresolved removal/caller inventory
+- `CredentialsManager.ts` stores `googleServiceAccountPath` in its encrypted `credentials.enc` payload; getter/setter are present (StoredCredentials declaration, getGoogleServiceAccountPath, setGoogleServiceAccountPath). The credential JSON file itself remains at the user-selected external path and is not copied into credentials.enc.
+- `ipcHandlers.ts:3293-3315` opens a native JSON file picker, passes the chosen path to AppState.updateGoogleCredentials, then persists the path. `main.ts:3374-3386` sets GOOGLE_APPLICATION_CREDENTIALS and calls setCredentials on existing GoogleSTT instances. Startup restores the stored path or GOOGLE_APPLICATION_CREDENTIALS fallback before window creation at `main.ts:4507-4515`. `GoogleSTT.ts:18-55` supplies that path as SpeechClient keyFilename and replaces the client when setCredentials is called.
+- The inspected SettingsOverlay consumes the returned path only for a Saved badge and contains no selectServiceAccount invocation or clear control. AIProvidersSettings also contains no selector reference. The preload/type declaration exposes selectServiceAccount, but global renderer call sites cannot be ruled out: branch-specific code search returned zero with incomplete results. Do not claim the selector is globally unused.
+- CredentialsManager.clearAll deletes the encrypted credential file and legacy plaintext fallback after memory scrubbing, but no caller was found in inspected main.ts, ipcHandlers.ts, preload.ts or SettingsOverlay.tsx. No dedicated Google service-account clear method is present in the inspected CredentialsManager/preload/type contract. clearAll does not delete the external JSON file. This is a lifecycle/UX review item, not a confirmed defect absent a product requirement.
+- `CredentialStorage.test.mjs:14-50` uses static source-text assertions; it does not execute safeStorage, test write failures or exercise selector/removal flows. Tests were not run.
