@@ -574,3 +574,10 @@ Use a weighted, auditable denominator, not intuition:
 - Compared starting checkpoint `e7971b558102e5280bc28762306a9ea01b5ad2de` to post-update branch HEAD `11bc9320ec5544fed7370fb498acba8038d57d9d`: exactly five commits ahead, zero behind; the compare API reports exactly the five authorized `AUDIT/` paths and no other changed files.
 - Re-parsed the updated manifest: 2,925 data records, seven columns each, zero malformed rows; 75 IN_PROGRESS, 2,850 NOT_STARTED, 0 AUDITED. Eight evidence fields were extended; statuses and all path/size/blob SHA/classification/notes values remained unchanged.
 - Next run must verify branch HEAD against `11bc9320ec5544fed7370fb498acba8038d57d9d` before resuming the branch-wide Google service-account selector/path/clearAll caller inventory blocker.
+
+
+
+### Run 23 inventory reconciliation clarification (2026-12-27)
+- Re-fetched `NATIVELY_IMPORT_REPORT.md` at blob `390eae622022cf90b984a3689d798f4dd2fb9a38` and re-counted its explicit `SKIPPED` rows: exactly 337 = 335 `GENERATED/DEPENDENCY FOLDER`, one `POSSIBLE SECRET` (.env, 358 bytes), and one `OVER 95 MiB` Sherpa decoder (130,672,026 bytes).
+- Re-fetched the recursive tree at `5ac28f8e6ae43fd4769307571a9d7466d6d7ee86`: 3,396 entries, 2,930 blobs, 2,922 blobs under the imported source root and 8 repository-level blobs. The 2,925 manifest records reconcile as 2,922 source-root blobs plus three repository-level files (workflow, import report, README); the five AUDIT documents are the remaining five tree blobs and are intentionally outside the manifest.
+- Confirmed the skipped `.env` and `resources/models/sherpa-multilingual-auto/base-decoder.int8.onnx` are absent from the current Git tree. The .env was not opened. The Sherpa decoder remains a required-resource/release blocker pending provenance, checksum and packaging verification.
