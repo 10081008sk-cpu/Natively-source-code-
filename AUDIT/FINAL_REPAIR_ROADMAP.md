@@ -184,3 +184,13 @@ No repair authorized or applied. These are recommendations pending audit closure
 33. CRED-002 — Keep execution-engine secrets out of plaintext settings. Continue treating SettingsManager.ts:30-38,94,180-185 authToken/headers as conditional plaintext-at-rest exposure until active callers and legacy settings migration are resolved. Store secret values in OS-protected storage and leave non-secret metadata in settings.json. Add migration, rotation and deletion tests.
 
 No repair is authorized or applied. These items remain recommendations; branch-capable caller search, tests, typecheck/build and runtime sandbox validation are still outstanding.
+
+
+
+### Run 23 refinement — Google service-account path minimization and lifecycle (2026-12-27)
+
+34. **CRED-003 — Stop returning the absolute service-account path to renderer.** Evidence: `ipcHandlers.ts:1589-1613` returns googleServiceAccountPath through `get-stored-credentials`; `preload.ts:77,687` exposes it; `SettingsOverlay.tsx:402,461-464,1435` uses only truthiness for the Saved badge. Return a boolean/status field and keep the actual path main-process-only. Acceptance: renderer receives no absolute path; UI still reports configured state; test verifies path redaction; channel authorization is covered in IPC matrix.
+
+35. **Google service-account lifecycle — resolve only after global caller inventory.** The selected JSON path is stored encrypted in credentials.enc and applied to GOOGLE_APPLICATION_CREDENTIALS/GoogleSTT. The external JSON file is not copied into the app store. The inspected UI has no selector/removal control; CredentialsManager.clearAll exists but no caller was found in inspected main/IPC/preload/SettingsOverlay, and clearAll does not delete the external file. First establish all renderer/service callers and product expectations. If a removal feature is required, clear only the stored path and reset active GoogleSTT/env state deliberately; do not delete a user-owned external JSON file without explicit confirmation. Add tests for select, restart restore, missing/moved file, clear, and no deletion of external key file.
+
+No repair is authorized or applied. Branch-wide caller search and runtime credential validation remain blockers.
