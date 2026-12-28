@@ -537,3 +537,22 @@ Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ip
 - The inspected SettingsOverlay consumes the returned path only for a Saved badge and contains no selectServiceAccount invocation or clear control. AIProvidersSettings also contains no selector reference. The preload/type declaration exposes selectServiceAccount, but global renderer call sites cannot be ruled out: branch-specific code search returned zero with incomplete results. Do not claim the selector is globally unused.
 - CredentialsManager.clearAll deletes the encrypted credential file and legacy plaintext fallback after memory scrubbing, but no caller was found in inspected main.ts, ipcHandlers.ts, preload.ts or SettingsOverlay.tsx. No dedicated Google service-account clear method is present in the inspected CredentialsManager/preload/type contract. clearAll does not delete the external JSON file. This is a lifecycle/UX review item, not a confirmed defect absent a product requirement.
 - `CredentialStorage.test.mjs:14-50` uses static source-text assertions; it does not execute safeStorage, test write failures or exercise selector/removal flows. Tests were not run.
+
+
+## Findings refined during audit run 24 — credential projection and STT key masking
+
+### CRED-003 — Absolute Google service-account path returned to renderer (re-verified)
+- Source snapshot: branch `source-audit-NativelyTrial-1`, starting HEAD `c40c15c0ec8619733c11a842a8accf7a8d9630e6`.
+- `electron/ipcHandlers.ts:1589-1613` returns `googleServiceAccountPath` in `get-stored-credentials`; `electron/preload.ts:77,687` exposes that response to the shared renderer API. `SettingsOverlay.tsx:461-464,1435` uses it only as truthy state for a Saved badge. This remains a low-impact local-path disclosure, not service-account JSON/private-key disclosure.
+- Additional path flow: `ipcHandlers.ts:3293-3315` returns `{ success: true, path: filePath }` from `select-service-account`; `preload.ts:68,678` exposes the selected path in its API result type. The inspected SettingsOverlay has no call to this selector. Do not infer global call absence: branch-wide content search is still unavailable.
+- `main.ts:3374-3386,4507-4515` sets/restores the path in process environment and updates existing GoogleSTT objects; `GoogleSTT.ts:18-55` passes it as SpeechClient `keyFilename`. The JSON file contents are not copied into credentials.enc.
+
+### STT-008 — Masked STT key preview is reused as editable credential input
+- **Status:** VERIFIED_STATIC_UI_CONTRACT_DEFECT; **severity:** Low; **confidence:** High for static data flow; runtime not executed.
+- **Evidence:** `ipcHandlers.ts:1628-1644` returns suffix-only placeholders such as `sk-...last4` for STT keys (and documents them as masked). `SettingsOverlay.tsx:461-490` assigns these preview strings into `sttKeys` state. The input at approximately `1451-1465` binds its editable `value` directly to `sttKeys[sttProvider]`; its placeholder is separate. `handleSttKeySubmit` (approximately `665-705`) sends the supplied value to `testSttConnection` and, if successful, persists that same value. `handleTestSttConnection` (approximately `738-765`) likewise sends the state value as the API key.
+- **Impact:** when a saved key is loaded, the field contains a masked preview rather than an empty value. Clicking Save/Test without replacing it sends the masked text, not the stored secret, and can fail validation or overwrite only if an endpoint incorrectly accepts it. The main application can still use the real key held in CredentialsManager; this finding concerns settings UI actions, not exposure of the underlying key.
+- **Recommended direction:** keep key input state empty; render a masked preview only as a placeholder/status, and distinguish “leave existing key unchanged” from an explicit new key or clear action. Add component/IPC contract tests proving masked values are never submitted or persisted.
+
+### Credential response security positive control (re-verified)
+- `get-stored-credentials` masks LLM/STT key values; the response includes suffix-only STT previews, not the stored raw STT API keys. CRED-003 concerns the separate absolute file path. Do not describe this response as returning raw provider API keys.
+- CredentialStorage.test.mjs:14-50 remains static source-pattern assertions only; no Electron safeStorage runtime or renderer contract test was executed.
