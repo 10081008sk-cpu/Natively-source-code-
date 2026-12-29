@@ -202,3 +202,14 @@ No repair is authorized or applied. Branch-wide caller search and runtime creden
 38. **Credential verification gate:** test safeStorage encryption/decryption, persistence failures, startup restore, missing/moved service-account files, path redaction, and renderer response schema. Existing CredentialStorage.test.mjs is static text matching only; no runtime tests were executed in run 24.
 
 No source repair authorized or applied. These recommendations remain audit-only.
+
+
+## Run 25 repair-roadmap refinement — RAG deletion and lifecycle validation (2026-12-29)
+
+39. **RAG-001 — Delete summary text and summary vectors with meeting RAG data.** Evidence: `RAGManager.ts:328-344` invokes `VectorStore.deleteChunksForMeeting` while describing deletion of chunks and summaries; `VectorStore.ts:353-378` deletes only chunks/vec_chunks; `DatabaseManager.ts:183-190` summary FK cascade only applies when the meeting row itself is deleted; `RAGManager.reprocessMeeting` retains the meeting row. Proposed direction: add an atomic summary deletion path, including dimension-specific vec_summaries rows, and ensure queue/chunk/summary deletion is consistent. Tests: reprocess with no replacement summary, explicit RAG deletion with meeting metadata retained, native vec and JS fallback paths, summary search after deletion. Acceptance: no old summary text or vector remains searchable/persisted after RAG deletion/reprocess; ordinary meeting metadata remains intact where intended.
+
+40. **Audio/STT sidecar activation gate.** Establish all callers of SidecarIntegration, utilityProcess startup and worker messages using a branch-capable checkout. Current inspected main.ts does not reference SidecarIntegration; do not treat it as active or dead globally. Confirm selected Sherpa path, model resolution, stop/finalization and status wiring before any repair proposal.
+
+41. **Knowledge Base persistence gate.** Test concurrent add/remove/clear operations, failed temp-file writes/renames, corrupt index recovery and renderer/IPC role authorization. The shared `index.json.tmp` write strategy and in-memory mutation rollback behavior need fault/concurrency tests; no confirmed defect is recorded in run 25.
+
+No source repair authorized or applied. These are audit recommendations only; final repair batch requires audit closure and explicit user authorization.
