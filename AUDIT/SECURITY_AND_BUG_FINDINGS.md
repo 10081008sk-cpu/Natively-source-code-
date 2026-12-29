@@ -556,3 +556,25 @@ Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ip
 ### Credential response security positive control (re-verified)
 - `get-stored-credentials` masks LLM/STT key values; the response includes suffix-only STT previews, not the stored raw STT API keys. CRED-003 concerns the separate absolute file path. Do not describe this response as returning raw provider API keys.
 - CredentialStorage.test.mjs:14-50 remains static source-pattern assertions only; no Electron safeStorage runtime or renderer contract test was executed.
+
+
+## Findings verified during audit run 25 — RAG deletion and retained summaries
+
+### RAG-001 — RAG deletion path leaves meeting summary rows and summary vectors behind
+- **Status:** VERIFIED_STATIC_DATA_RETENTION_DEFECT; **severity:** Medium; **confidence:** High for the inspected call/data flow; runtime behavior not reproduced.
+- **Source snapshot:** `f04219be0acd045381018ea9236bc4a7901360dd`, branch `source-audit-NativelyTrial-1`.
+- **Evidence:**
+  - `electron/rag/RAGManager.ts:328-344` documents deletion of chunks and summaries but calls only `this.vectorStore.deleteChunksForMeeting(meetingId)`, then clears embedding_queue rows.
+  - `electron/rag/VectorStore.ts:353-378` deletes IDs from `vec_chunks_<dim>` tables (when native vec is enabled) and deletes rows from `chunks`; it does not delete from `chunk_summaries` or `vec_summaries_<dim>`.
+  - `electron/db/DatabaseManager.ts:183-190` defines `chunk_summaries` with `meeting_id` FK `ON DELETE CASCADE`. That cascade only occurs if the meeting row is deleted.
+  - `electron/rag/RAGManager.ts:369+` calls `deleteMeetingData(meetingId)` during `reprocessMeeting`, then fetches and retains the existing meeting row. The FK cascade therefore does not remove the summary during this reprocess path.
+  - `VectorStore.ts:425-438` saves/replaces a summary only when a new summary is provided; `VectorStore.ts:440+` retains a summary search path, and `RAGRetriever.ts` calls `searchSummaries` during global retrieval.
+- **Impact/qualification:** an explicit RAG data deletion/reprocess can leave old summary text and its embedding persisted for an existing meeting row. The old summary can remain eligible for summary search and may influence global retrieval ranking. The inspected RAGRetriever uses summary results to boost chunk results; this run did not establish that stale summary text itself is inserted into the final prompt. Normal deletion of the meeting row may trigger FK cascade, so do not overstate all meeting deletion paths.
+- **Recommended direction:** provide a transactional VectorStore operation that deletes summary rows and their dimension-specific vec_summaries entries alongside chunks; verify FK behavior and queue cleanup. Add a regression test for reprocess with no replacement summary and for explicit RAG deletion while meeting metadata remains.
+- **Reproduction:** static source trace only; tests and SQLite runtime not executed.
+
+### Run 25 negative/qualification notes
+- The separate `electron/sidecar/audioRingBuffer.ts` was inspected but was not imported by the inspected `sttSidecarWorker.ts`, which defines its own queue class. No standalone bug is promoted; global callers remain unsearched.
+- `SidecarIntegration.ts` and its workers are present, but no import/call was found in inspected `electron/main.ts`. Do not claim global dead code or active runtime use without whole-repository caller search.
+- LocalWhisperSTT remains actively selected in `main.ts` and its stop/final-drain path has a source-structure test. This contradicts any assumption that all Whisper-named implementation is merely stale; distinguish standalone Local Whisper provider from Sherpa's Whisper-derived model family.
+- KnowledgeBaseService uses basename normalization, extension allowlist, decoded-byte cap, extracted-character/chunk/file limits and userData-only index persistence. No confirmed path traversal was found in the inspected ingestion path. Shared-index concurrent mutation and write-failure atomicity remain untested hypotheses, not findings.
