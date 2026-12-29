@@ -291,3 +291,25 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 - UI contract defect STT-008: SettingsOverlay loads the masked previews into sttKeys state (461-490), binds state as the input value (about 1451), and forwards it to test/save handlers (665-705,738-765). Save/Test can therefore submit the placeholder as if it were the actual secret. The stored main-process key remains intact unless the user action passes a masked value that is subsequently accepted and persisted. Runtime component test not run.
 - CredentialStorage.test.mjs:14-50 is source-text assertion coverage, not safeStorage execution or IPC contract coverage. No tests were run.
 - No application source, tests, configuration, dependencies or workflows changed. Only audit records were updated.
+
+
+## Architecture evidence — audit run 25 (2026-12-29)
+
+### Audio capture and STT lifecycle
+- `electron/main.ts:1650-1720` wires microphone data to the selected STT instance (including noise-suppressed and mock-interview routing); system capture is wired through the corresponding system pipeline. Meeting start initializes providers and starts capture/STT; stop halts capture, calls provider finalize, waits a bounded drain window, then stops STT.
+- `electron/audio/MicrophoneCapture.ts`: eager Rust monitor construction; start callback forwards owned Buffer chunks only while recording; stop flips JS state immediately and defers native teardown with setImmediate; destroy removes listeners and nulls monitor.
+- `electron/audio/SystemAudioCapture.ts`: lazy Rust monitor construction in start; sample-rate polling timers are tracked/cancelled; late chunks are dropped after stop; teardown is deferred.
+- `electron/audio/LocalWhisperSTT.ts:180-270`: worker/VAD start; stop flushes VAD finals, tracks queued/in-flight final requests, and retains worker when draining; `LocalWhisperStopFlush.test.mjs` asserts source wiring but is not an executable runtime proof.
+- `electron/sidecar/SidecarIntegration.ts` gates on configured Sherpa provider and manages two workers; `sttSidecarWorker.ts` loads Sherpa encoder/decoder/tokens and optional Silero VAD, uses a private 5-second Float32 queue, synchronously drains 512-sample frames and flushes VAD on stop. No reference from inspected main.ts; active sidecar integration not established. The separate sidecar/audioRingBuffer.ts class is not imported by the inspected worker.
+- `electron/live-interview/AudioPipeline.ts` is a no-op/dummy fallback: start logs and returns without setting running. Its caller/feature role is unresolved.
+- Native Rust source, device enumeration internals, WASAPI/CPAL thread behavior and Windows runtime remain unaudited.
+
+### RAG, embeddings and local Knowledge Base
+- `RAGManager.ts` preprocesses transcript segments, chunks them, saves chunks and optional summaries, queues embeddings, and supports meeting/global query plus JIT live indexing.
+- `LiveRAGIndexer.ts` buffers transcript segments; a 30-second timer processes after at least three new segments, saves chunks, embeds sequentially, and flushes remaining segments on stop.
+- `EmbeddingPipeline.ts` persists queue state in SQLite, resets stale processing rows on startup, retries provider failures with backoff, falls back per meeting to local embeddings after primary retry exhaustion, and applies an embedding timeout.
+- `EmbeddingProviderResolver.ts` applies provider data-scope policy before OpenAI/Gemini embedding providers, then tries local Ollama and bundled local embedding providers. Ollama/local are local candidates, not remote cloud embeddings.
+- `RAGRetriever.ts` embeds the query, retrieves chunks, uses summary matches to boost relevant meeting chunks, re-ranks with recency/relevance and applies a token budget.
+- RAG deletion discrepancy is recorded as RAG-001: RAGManager describes deleting chunks and summaries but VectorStore.deleteChunksForMeeting only removes chunks; summary rows persist while meeting row remains.
+- Local Knowledge Base UI → preload → IPC → KnowledgeBaseService flow is traced. The service stores its JSON index under app userData; input is base64, basename-normalized, extension/size/count/chunk limited, and PDF parsing uses pdf-parse. IPC sender/frame policy remains open. Prompt injection of local reference text is explicitly described as supporting material in the inspected IPC prompt assembly; no injection exploit was demonstrated.
+- Existing tests inspected are primarily source-level assertions or built-output tests. No tests were executed in this run.
