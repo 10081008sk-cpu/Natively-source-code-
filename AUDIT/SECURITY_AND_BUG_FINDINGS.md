@@ -578,3 +578,41 @@ Trial destructive handlers `trial:end-byok` and `trial:wipe-profile-data` at `ip
 - `SidecarIntegration.ts` and its workers are present, but no import/call was found in inspected `electron/main.ts`. Do not claim global dead code or active runtime use without whole-repository caller search.
 - LocalWhisperSTT remains actively selected in `main.ts` and its stop/final-drain path has a source-structure test. This contradicts any assumption that all Whisper-named implementation is merely stale; distinguish standalone Local Whisper provider from Sherpa's Whisper-derived model family.
 - KnowledgeBaseService uses basename normalization, extension allowlist, decoded-byte cap, extracted-character/chunk/file limits and userData-only index persistence. No confirmed path traversal was found in the inspected ingestion path. Shared-index concurrent mutation and write-failure atomicity remain untested hypotheses, not findings.
+
+
+## Findings verified during audit run 26 (2026-12-30)
+
+### KB-001 — Knowledge Base remove/clear do not roll back in-memory state when persistence fails
+- **Status:** VERIFIED_STATIC_FAILURE_ATOMICITY_DEFECT; **severity:** Medium; **confidence:** High for inspected control flow; runtime fault injection not performed.
+- **Source snapshot:** `390598c1c8f84d13839332c4cbad4add00f6bd06`, branch `source-audit-NativelyTrial-1`.
+- **Evidence:**
+  - `electron/services/KnowledgeBaseService.ts:80-190`: addDocument mutates arrays and explicitly restores its file/chunks in a catch if saveIndex fails.
+  - `KnowledgeBaseService.ts:190-218`: removeDocument filters this.index.files/chunks and then awaits saveIndex without restoring prior arrays on rejection; clear similarly empties both arrays before awaiting saveIndex with no rollback.
+  - `KnowledgeBaseService.ts:403-411`: saveIndex writes a shared `index.json.tmp` then renames it over `index.json`.
+  - `src/components/KnowledgeBaseTab.tsx:120-155`: UI reports failure when IPC returns unsuccessful result, but does not reload the service state.
+  - `electron/ipcHandlers.ts:4688-4701`: remove/clear handlers catch persistence errors and return `success:false`.
+- **Impact:** after write/rename failure, the in-memory singleton may have removed documents while the durable index remains unchanged. The user sees a failure even though the running service has lost those documents; restart can restore the old durable records. This is a consistency/availability defect, not a confirmed data-loss-on-disk event.
+- **Recommended direction:** snapshot prior index state and roll back on save failure for remove/clear, or perform immutable next-state persistence before swapping in-memory state. Serialize mutations through one queue/lock and use unique temporary files for concurrent writes. Add injected mkdir/write/rename failure and concurrent add/remove/clear tests.
+- **Reproduction:** static source trace only; no runtime test executed.
+
+### RAG-002 — Meeting deletion relies on SQLite foreign-key cascades without explicit per-connection enablement
+- **Status:** UNRESOLVED_RUNTIME_CONFIRMATION; **severity:** Medium if FK enforcement is off; **confidence:** High that DatabaseManager contains no explicit foreign_keys pragma, conditional impact.
+- **Source snapshot:** `390598c1c8f84d13839332c4cbad4add00f6bd06`.
+- **Evidence:**
+  - `electron/db/DatabaseManager.ts:55-120`: opens `new Database(this.dbPath)`, sets WAL, loads sqlite-vec and runs migrations; full-file search found no `PRAGMA foreign_keys` enablement or readback.
+  - `DatabaseManager.ts:134-190`: transcripts, ai_interactions, chunks and chunk_summaries declare foreign keys to meetings with ON DELETE CASCADE.
+  - `DatabaseManager.ts:1218-1228`: deleteMeeting issues only `DELETE FROM meetings WHERE id = ?`.
+  - `electron/ipcHandlers.ts:603-605`: inspected renderer IPC route directly calls DatabaseManager.deleteMeeting.
+  - `DatabaseManager.ts:1268-1285`: clearAllData explicitly deletes child tables before meetings, rather than relying solely on cascades.
+  - SQLite documentation states foreign-key enforcement is disabled by default and must be enabled per connection: https://www.sqlite.org/foreignkeys.html (section “Enabling Foreign Key Support”).
+- **Impact if runtime enforcement is off:** deleting a meeting can leave transcript, interaction, chunk and summary rows orphaned. Depending on vector-table cleanup and later retrieval queries, retained content/embeddings may remain persisted and searchable. Do not claim this impact as confirmed until the packaged SQLite connection reports `PRAGMA foreign_keys = 0` or a runtime deletion test demonstrates it.
+- **Recommended direction:** explicitly set and assert `PRAGMA foreign_keys = ON` immediately after opening every relevant connection; add runtime tests for deleteMeeting cascade, clearAllData, RAG reprocess, and native vec cleanup. If product semantics require retained child data, implement explicit deletion instead of relying on implicit cascade.
+- **Reproduction:** not performed; runtime setting and deployed SQLite compile-time default remain unknown.
+
+### RAG-001 — Run-26 refinement
+The prior finding remains verified for `RAGManager.reprocessMeeting()`: it invokes deleteMeetingData while retaining the meeting row; deleteMeetingData calls only deleteChunksForMeeting and queue deletion. The special transient live-meeting path deletes the meeting row, but ordinary reprocessing does not. Summary row/vector cleanup is therefore still absent on the ordinary reprocess path. No claim is made that every meeting deletion path behaves identically.
+
+### Run-26 negative/qualification notes
+- KnowledgeBase concurrent mutations share `index.json.tmp`; this is an unverified race hypothesis, not a separate confirmed finding.
+- No sender/frame authorization is present in the inspected safeHandle wrapper, but Knowledge Base channel exploitability still requires the active-window/caller matrix.
+- No tests, SQLite runtime probe, typecheck or build were run.
