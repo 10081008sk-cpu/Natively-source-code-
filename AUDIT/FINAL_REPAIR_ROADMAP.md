@@ -213,3 +213,14 @@ No source repair authorized or applied. These recommendations remain audit-only.
 41. **Knowledge Base persistence gate.** Test concurrent add/remove/clear operations, failed temp-file writes/renames, corrupt index recovery and renderer/IPC role authorization. The shared `index.json.tmp` write strategy and in-memory mutation rollback behavior need fault/concurrency tests; no confirmed defect is recorded in run 25.
 
 No source repair authorized or applied. These are audit recommendations only; final repair batch requires audit closure and explicit user authorization.
+
+
+## Run 26 repair-roadmap refinement — persistence and deletion correctness (2026-12-30)
+
+42. **KB-001 — Make Knowledge Base remove/clear persistence failure-atomic.** Evidence: KnowledgeBaseService.ts:190-218 mutates the singleton index before saveIndex and has no rollback on rejection, unlike addDocument at 80-190. Persist an immutable next-state snapshot successfully before swapping in-memory state, or restore the prior state on any mkdir/write/rename failure. Serialize concurrent mutations and use unique temporary paths. Acceptance: injected write/rename failures leave memory and disk consistent; concurrent add/remove/clear operations do not overwrite or lose updates.
+
+43. **RAG-002 — Explicitly enable and verify SQLite foreign-key enforcement.** Evidence: DatabaseManager.ts:55-120 opens the connection and configures WAL/extension but no PRAGMA foreign_keys; schema uses ON DELETE CASCADE at 146-190; deleteMeeting at 1218-1228 relies on deleting only the parent row. SQLite default enforcement is off unless enabled per connection. Before changing source, run a probe against the packaged native SQLite build and record PRAGMA foreign_keys. If off, enable immediately after connection creation and test meeting deletion cascades; if intentionally off, replace cascade assumptions with explicit child cleanup. Acceptance: no orphan transcript/interaction/chunk/summary records or vec entries after deletion, verified by database queries.
+
+44. **RAG-001 — Expand atomic deletion to summaries and summary vectors.** In addition to chunks/vec_chunks, delete chunk_summaries and all matching vec_summaries_<dimension> rows in a transaction for ordinary reprocessing and explicit RAG deletion while retaining meeting metadata. Verify live transient deletion and full meeting deletion separately. Add tests for reprocess with no summary, summary search after delete, native vec and JS fallback, and queue cleanup.
+
+45. **Knowledge Base/IPC validation gate.** Add fault-injection tests for mkdir/write/rename and cross-window/frame tests for get/update/add/remove/clear channels. Do not infer authorization from safeHandle registration. No source changes authorized by this audit.
