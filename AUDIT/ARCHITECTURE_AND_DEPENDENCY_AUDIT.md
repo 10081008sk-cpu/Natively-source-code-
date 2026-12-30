@@ -313,3 +313,25 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 - RAG deletion discrepancy is recorded as RAG-001: RAGManager describes deleting chunks and summaries but VectorStore.deleteChunksForMeeting only removes chunks; summary rows persist while meeting row remains.
 - Local Knowledge Base UI → preload → IPC → KnowledgeBaseService flow is traced. The service stores its JSON index under app userData; input is base64, basename-normalized, extension/size/count/chunk limited, and PDF parsing uses pdf-parse. IPC sender/frame policy remains open. Prompt injection of local reference text is explicitly described as supporting material in the inspected IPC prompt assembly; no injection exploit was demonstrated.
 - Existing tests inspected are primarily source-level assertions or built-output tests. No tests were executed in this run.
+
+
+## Architecture evidence — audit run 26 (2026-12-30)
+
+### RAG/database deletion paths
+- `RAGManager.deleteMeetingData():328-350` calls VectorStore.deleteChunksForMeeting and clears embedding_queue. It deletes the meetings row only for the transient `live-meeting-current` ID.
+- `RAGManager.reprocessMeeting():356-405` invokes deleteMeetingData, then reloads the meeting and retains its row; summary recreation is conditional on detailedSummary/summary being present.
+- `VectorStore.deleteChunksForMeeting():353-378` removes dimension-specific vec_chunks entries and chunks only. It does not remove chunk_summaries or vec_summaries. Summary save/embedding/search paths are at `VectorStore.ts:425-461` and later search methods.
+- `DatabaseManager.deleteMeeting():1218-1228` directly deletes the parent meeting row. Its schema declares ON DELETE CASCADE on transcripts, ai_interactions, chunks and chunk_summaries (`DatabaseManager.ts:146-190`), but the constructor path inspected at lines 55-120 does not set PRAGMA foreign_keys. SQLite default is off unless enabled per connection. Runtime value was not queried, so cascade behavior is not claimed as observed.
+- `DatabaseManager.clearAllData():1268-1285` explicitly deletes embedding_queue, chunk_summaries, chunks, ai_interactions, transcripts, then meetings in one transaction. This is a different deletion path from deleteMeeting IPC.
+- The inspected direct renderer IPC caller is `ipcHandlers.ts:603-605`; branch-wide callers remain unverified because no branch-capable whole-repository content search/checkout was available.
+
+### Local Knowledge Base persistence
+- `KnowledgeBaseTab.tsx:90-155` calls getSettings, addDocument, removeDocument, clear and debounced updateSettings; the component reports remove/clear failures from IPC.
+- `preload.ts:592-596` exposes the Knowledge Base methods; `ipcHandlers.ts:4679-4701` delegates to the singleton service.
+- `KnowledgeBaseService.ts:80-190`: addDocument has rollback on saveIndex rejection. `removeDocument():190-211` and `clear():213-218` mutate in-memory arrays and do not roll them back if saveIndex fails.
+- `saveIndex():403-411` writes a shared `index.json.tmp` and renames it to `index.json`. Concurrent mutation serialization and unique-temp behavior are not implemented in the inspected service; runtime race testing was not performed.
+- `ipcHandlers.ts:34-37` safeHandle only registers the listener; it does not add sender/frame authorization. The exact allowed windows for Knowledge Base methods remain open in the IPC matrix.
+- No tests were run. A test path initially guessed under electron/rag/__tests__ returned 404; recursive tree identifies RetentionAndHybridRag.test.mjs under electron/services/__tests__.
+
+### Audit artifact integrity blocker
+- Re-read `AUDIT/FILE_AUDIT_MANIFEST.csv` bytes. Header has seven fields, but sampled data records contain additional malformed/over-quoted fields. Prior run-25 claim that the current fetched file parsed as seven columns is not reproducible from the current contents. Do not rely on its status counts or rewrite it until a lossless standards-compliant parse can preserve every original field and reconcile path, size and blob SHA to the recursive tree.
