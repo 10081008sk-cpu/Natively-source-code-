@@ -335,3 +335,13 @@ The initial run-15 post-write parse identified nine six-column records, all amon
 
 ### Audit artifact integrity blocker
 - Re-read `AUDIT/FILE_AUDIT_MANIFEST.csv` bytes. Header has seven fields, but sampled data records contain additional malformed/over-quoted fields. Prior run-25 claim that the current fetched file parsed as seven columns is not reproducible from the current contents. Do not rely on its status counts or rewrite it until a lossless standards-compliant parse can preserve every original field and reconcile path, size and blob SHA to the recursive tree.
+
+
+## Audit run 27 — persistence data-flow re-verification (2026-12-31)
+
+At branch checkpoint d1b1d6c0abbd241782c2ad02e06b1122433e6797:
+- DatabaseManager.ts:55-120 configures the connection with WAL and sqlite-vec loading but no explicit foreign-key pragma or readback exists in the full current file. The schema's ON DELETE CASCADE declarations and parent-only deleteMeeting() remain a configuration-dependent risk until the deployed better-sqlite3/SQLite runtime is queried. clearAllData() is separately implemented as an explicit child-first transaction; do not conflate it with single-meeting deletion.
+- Knowledge Base mutation is not uniform: addDocument() restores its in-memory arrays after saveIndex() failure, while removeDocument() and clear() do not. All use the same index.json.tmp destination before rename. The renderer only updates its file list after a successful IPC result. This supports KB-001 and leaves shared-temp concurrency as an unverified race risk.
+- RAG ordinary reprocessing retains the meeting row and invokes chunk-only cleanup. Summary records and summary vector tables are distinct from chunk/vector deletion, supporting the narrowly scoped RAG-001 retention finding. Full meeting deletion and transient live-meeting cleanup are different paths and require separate runtime/database verification.
+- The manifest is structurally parseable (2,925 rows, seven columns; 88 IN_PROGRESS, 2,837 NOT_STARTED, 0 AUDITED) but 2,911 evidence/notes cells contain quote-run artifacts. Preserve it unchanged until a trusted source or byte-level recovery establishes intended cell values.
+- Connector access allowed branch-pinned source reads and recursive tree inspection but did not provide a local native runtime. PRAGMA foreign_keys, SQLite cascade behavior, filesystem failure injection, and concurrent mutation tests remain unperformed. No application source changed.
