@@ -668,3 +668,5 @@ Use a weighted, auditable denominator, not intuition:
 ### Run 27 final checkpoint verification
 - After the four audit-document updates, compare from run-27 start checkpoint d1b1d6c0abbd241782c2ad02e06b1122433e6797 reported 4 commits ahead / 0 behind, with exactly these four changed paths: MASTER_AUDIT_TRACKER.md, SECURITY_AND_BUG_FINDINGS.md, ARCHITECTURE_AND_DEPENDENCY_AUDIT.md, FINAL_REPAIR_ROADMAP.md. FILE_AUDIT_MANIFEST.csv was deliberately unchanged. No application path changed.
 - The tracker checkpoint-pointer commit is being written now; re-verify branch HEAD after this commit before treating it as the exact next resume SHA.
+
+- Final run-27 checkpoint after tracker-pointer commit: e4f03ea6e3b55228354cb8c8f9823f88cd179a8e. The immediately preceding compare identified only the four audit documents listed above; this final tracker-only commit changes no application path. Re-verify this exact SHA at the next run start.
