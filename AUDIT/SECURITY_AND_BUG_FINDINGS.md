@@ -625,3 +625,17 @@ The prior finding remains verified for `RAGManager.reprocessMeeting()`: it invok
 - RAG-001: Re-fetched RAGManager.ts (blob 8862a8df955de4cf697e0622d51495f4450da410) and VectorStore.ts (blob c22233adf14fe7c53e465d3ff1c94bf10d749f7c). The ordinary reprocess path calls deleteMeetingData() and retains the meeting row; deleteChunksForMeeting() removes chunk vectors/chunks but not summary records or summary vectors. Finding remains limited to that traced path.
 - Manifest correction: the current file is syntactically parseable as CSV: 2,925 data records, seven fields each, status counts 88 IN_PROGRESS / 2,837 NOT_STARTED / 0 AUDITED, no unknown status values. The earlier run-26 wording malformed rows/additional columns is withdrawn. There is still semantic quote pollution: 2,911 rows have at least one evidence/notes field beginning with literal quote-run artifacts, and no trusted original evidence snapshot was found to reconstruct them. No manifest edit or status change was made.
 - No runtime reproduction, automated test, typecheck, build, native compilation, or Windows packaging test was performed. No application source was modified.
+
+## Audit run 28 — RAG-002 dependency-level correction (2027-01-01)
+
+### RAG-002 — Foreign-key enforcement: previous risk materially downgraded
+- **Prior status:** UNRESOLVED_RUNTIME_CONFIRMATION; possible Medium if foreign keys disabled.
+- **Run-28 disposition:** NOT A VERIFIED DEFECT; standard locked dependency's upstream bundled configuration indicates foreign keys default ON. Retain only a packaging/runtime verification task.
+- **Repository evidence at branch HEAD `c0e70dc4fb7599c394c1360cc09f94633fe9ceb7`:**
+  - `natively-source/Natively Source Code/package.json`: `better-sqlite3` declared `^13.0.3`; postinstall runs `@electron/rebuild -f -w better-sqlite3,keytar`.
+  - `package-lock.json`: `node_modules/better-sqlite3` resolves exactly to 13.0.3.
+  - `electron/db/DatabaseManager.ts:88-90`: opens `new Database(this.dbPath)` and configures WAL; no explicit foreign_keys pragma in this file.
+  - `DatabaseManager.ts:1218-1228`: deleteMeeting() deletes the meeting parent row and relies on declared cascade relationships.
+- **External dependency evidence:** upstream `WiseLibs/better-sqlite3` tag `v13.0.3`, `docs/compilation.md`, lists SQLite 3.53.4 bundled compile option `SQLITE_DEFAULT_FOREIGN_KEYS=1`. This means the standard upstream prebuilt distribution is configured to enable foreign keys by default. It supersedes the generic SQLite-default-only inference in the earlier RAG-002 entry.
+- **Remaining uncertainty:** this repository runs Electron rebuild in postinstall. The exact packaged native binary, its `PRAGMA compile_options`, and live `PRAGMA foreign_keys` result were not inspected. A custom/local build could differ. No orphan rows were observed and no deletion test was executed.
+- **Conclusion:** do not describe RAG-002 as an established application defect. Keep a low-priority release-validation check: query `PRAGMA compile_options` and `PRAGMA foreign_keys` from the exact packaged app, then test deleteMeeting() cascade and vector cleanup. If result is ON and cascade test passes, close this risk; if OFF, investigate build provenance before recommending code changes.
